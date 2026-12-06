@@ -42,6 +42,10 @@ class ChordAndLyricLines(unittest.TestCase):
         song = parse_song("[Verse 1]\nA smile of joy arrives in me\n")
         self.assertEqual(song.sections[0].lines[0].kind, "lyric")
 
+    def test_do_do_do_is_a_lyric_not_d_diminished(self):
+        song = parse_song("[Ending]\nDo do do do (x2)\nOhh wa oh\n")
+        self.assertEqual([l.kind for l in song.sections[0].lines], ["lyric", "lyric"])
+
     def test_repeat_marks_and_bar_lines_on_a_chord_line_are_ignored(self):
         song = parse_song("[Intro]\n| Em | C | D | (x2)\n")
         line = song.sections[0].lines[0]
