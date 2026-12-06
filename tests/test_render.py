@@ -11,7 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from songsheet.render import chart_rows, find_browser, rows_to_html, rows_to_text, split_tall, width_for
+from songsheet.render import (
+    chart_rows, find_browser, rows_to_html, rows_to_text, split_everywhere, split_tall, width_for,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -71,6 +73,14 @@ class Rows(unittest.TestCase):
         for chunk in chunks:
             tab = [r for r in chunk if "|" in r[1]]
             self.assertIn(len(tab), (0, 6, 12))
+
+    def test_split_everywhere_keeps_labels_chords_and_wrapped_ends_together(self):
+        rows = [("label", "[Verse]"), ("chords", [(0, "G")]), ("text", "a long line that"),
+                ("text", "  wraps here"), ("chords", [(0, "C")]), ("text", "second line")]
+        chunks = split_everywhere(rows)
+        self.assertEqual(sum(chunks, []), rows)
+        self.assertEqual(chunks[0], rows[:4])  # label, chords, lyric and its wrapped end
+        self.assertEqual(chunks[1], rows[4:])
 
     def test_column_width_at_the_size_tested_by_hand(self):
         self.assertEqual(width_for(10.5), 40)

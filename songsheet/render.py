@@ -133,6 +133,8 @@ def _can_break_before(rows, i):
     before, here = rows[i - 1], rows[i]
     if before[0] == "chords":
         return False  # a chord row stays with the lyric under it
+    if before[0] == "label":
+        return False  # a section label stays with its first line
     if _is_tab(before) and _is_tab(here):
         # Inside a run of tab rows, only break between staves of six strings.
         run_start = i - 1
@@ -158,6 +160,13 @@ def split_tall(rows, max_rows):
     return chunks
 
 
+def split_everywhere(rows):
+    """Split a section at every safe break, so the PDF can move to the next column
+    anywhere it needs to. Used only when a song doesn't fit on one page otherwise."""
+    cuts = [0] + [i for i in range(1, len(rows)) if _can_break_before(rows, i)] + [len(rows)]
+    return [rows[a:b] for a, b in zip(cuts, cuts[1:]) if b > a]
+
+
 # ---------- the two outputs ----------
 
 def build_note(heading, details, chart, blocks, pdf_name):
@@ -169,22 +178,24 @@ def build_note(heading, details, chart, blocks, pdf_name):
     return "\n".join(parts)
 
 
-def build_html(heading, details, chart, blocks, font_pt):
+def build_html(heading, details, chart, blocks, font_pt, split_all=False):
     css = CSS.read_text().replace("--gss-font-size: 10.5pt", f"--gss-font-size: {font_pt}pt")
     details_html = f'<p class="details">{html.escape(details)}</p>' if details else ""
     # A section taller than a column would be pushed whole onto the next page, leaving
     # page 1 nearly empty. Those, and only those, are split into pieces that each fit.
+    # split_all lets every section break across columns: the last resort for fitting one page.
     max_rows = column_rows(font_pt, chart)
     body = ""
     for b in blocks:
-        chunks = split_tall(b.rows, max_rows)
+        chunks = split_everywhere(b.rows) if split_all else split_tall(b.rows, max_rows)
         for n, chunk in enumerate(chunks):
             css_class = ' class="gss-continued"' if n < len(chunks) - 1 else ""
             body += f"<pre{css_class}>{rows_to_html(chunk)}</pre>"
+    body_class = "gss-body gss-tight" if split_all else "gss-body"
     return (
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'
         f'<body><div class="guitar-song-sheet"><h1>{html.escape(heading)}</h1>{details_html}'
-        f"<pre>{rows_to_html(chart)}</pre><div class=\"gss-body\">{body}</div></div></body></html>"
+        f"<pre>{rows_to_html(chart)}</pre><div class=\"{body_class}\">{body}</div></div></body></html>"
     )
 
 

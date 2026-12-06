@@ -121,6 +121,7 @@ The tool does this; you don't need to.
 - A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.
 - In the PDF, a section stays in one column. Only a section taller than a whole column is split, between lines, so it doesn't push everything onto page 2.
+- If a song still doesn't fit on one page at 9pt, the tool lets sections continue in the next column and shrinks the gaps between them. It never splits a chord row from its words, or a label from its first line. It says so in `warnings`; pass it on in one line. Only if that fails too is the song over a page.
 
 ## How the tool handles tab
 
@@ -131,6 +132,10 @@ The tool does this too. Tab means rows like `e|---0---3---|`, one per string.
 - If any string is picked on its own, the tab is kept. This includes a bass note followed by a chord.
 - If a kept tab plays the same pattern two or more times, it prints once with a count, like "(x2)". Only the order of the notes counts, not the dashes between them.
 - Long tab is broken into shorter staves that fit the column, at bar lines where possible.
+
+## The chord book
+
+`Chords.md` in the vault folder lists every chord shape used by any song sheet, grouped by letter, with the songs that use each shape. `make` rebuilds it after every song, from the song notes themselves, so hand edits to a note show up. The report's `chord_book.new_shapes` lists shapes that weren't in it before; mention them in one line. To rebuild it by hand: `python3 -m songsheet chords`.
 
 ## Maintenance
 

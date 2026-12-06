@@ -57,6 +57,12 @@ body {
   margin-bottom: 0;
 }
 
+/* The last resort for fitting one page (see render.py): sections may continue in the next
+   column, and the gaps between sections are smaller. */
+.guitar-song-sheet .gss-tight pre {
+  margin-bottom: 0.5em;
+}
+
 @page {
   size: letter portrait;
   margin: 0.5in;

@@ -13,6 +13,8 @@ python3 -m songsheet make  SONG.txt --artist "Test Band" --title "Paper Lantern"
 
 `check` reports chord problems and writes nothing. `make` writes `Artist - Title/Artist - Title.md` and `.pdf` into the vault folder set in `data/config.json`.
 
+`make` also rebuilds `Chords.md` in the vault folder: every chord shape used by any song sheet, with the songs that use it. `python3 -m songsheet chords` rebuilds it on its own.
+
 Options: `--capo N`, `--tuning DADGAD` ("half step down" works too; a guitar tuned down as a whole keeps the usual chord names), `--fingering G=320003` (repeatable), `--alt G=320033` (a second shape shown next to the first in the chord chart; repeatable), `--no-alt G` (don't add the usual shape next to a kept variant like G5 for G), `--out FOLDER`, `--force`.
 
 ## What's where
@@ -23,6 +25,7 @@ Options: `--capo N`, `--tuning DADGAD` ("half step down" works too; a guitar tun
 - `songsheet/tab.py`: guitar tab inside a song. Swaps strummed-chord tab for chord names, keeps picked tab, prints repeats once with a count, and breaks long tab to fit a column.
 - `songsheet/format.py`: places chords over words, wraps lines, collapses repeated sections.
 - `songsheet/render.py` and `print.css`: build the note and the PDF. The PDF is printed by Microsoft Edge or Google Chrome in headless mode.
+- `songsheet/chordbook.py`: builds the chord book from the chord charts in the song notes.
 - `data/chord-dictionary.json`: preferred shapes. Edit freely; the tests check every entry.
 
 Needs Python 3.10 or newer and Microsoft Edge or Google Chrome. Nothing else to install.

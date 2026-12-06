@@ -16,6 +16,10 @@ Options for both:
                             (repeatable). The song still just says "Amadd9"; the player picks.
   --no-alt G                when the song's own shape is a close variant (G5 for G), the tool
                             keeps it and adds the usual shape beside it. This leaves that out.
+
+  python3 -m songsheet chords
+      Rebuilds the chord book (Chords.md in the output folder): every chord shape used by
+      any song sheet, with the songs that use it. `make` does this after every song.
 """
 
 import argparse
@@ -26,6 +30,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from songsheet import chordbook
 from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, describe_tuning, parse_chord, steps_down
 from songsheet.format import chord_order, collapse_repeats, fit, layout
 from songsheet.parse import parse_song, read_tuning
@@ -156,11 +161,21 @@ def cmd_make(args):
     with tempfile.TemporaryDirectory() as tmp:
         tmp_pdf = Path(tmp) / "sheet.pdf"
 
-        def pages_for(blocks, font_pt):
+        def pages_for(blocks, font_pt, split_all=False):
             chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
-            return html_to_pdf(build_html(heading, details, chart, blocks, font_pt), tmp_pdf)
+            return html_to_pdf(build_html(heading, details, chart, blocks, font_pt, split_all), tmp_pdf)
 
         result = fit(song, FONT_SIZES, width_for, pages_for)
+        if result.pages > 1:
+            # Last resort: let sections break across columns, which fills the gaps
+            # that whole sections leave at the bottom of a column.
+            split = fit(song, FONT_SIZES, width_for, lambda b, f: pages_for(b, f, split_all=True))
+            if split.pages == 1:
+                result = split
+                report["warnings"].append(
+                    "It only fits on one page with some sections continuing in the next column.")
+            else:
+                pages_for(result.blocks, result.font_pt)  # put the unsplit PDF back
         # fit() returns the layout it rendered last, so tmp_pdf already holds its PDF.
         font_pt, width, blocks, pages = result.font_pt, result.width, result.blocks, result.pages
         chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
@@ -175,8 +190,10 @@ def cmd_make(args):
         shutil.copyfile(tmp_pdf, pdf_path)
     note_path.write_text(build_note(heading, details, chart, blocks, pdf_path.name))
 
+    book, added = chordbook.update(out_root)
     report.update({"font_size": font_pt, "line_width": width, "pages": pages,
-                   "files": {"note": str(note_path), "pdf": str(pdf_path)}})
+                   "files": {"note": str(note_path), "pdf": str(pdf_path)},
+                   "chord_book": {"file": str(book), "new_shapes": [f"{n} {f}" for n, f in added]}})
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 
@@ -187,9 +204,20 @@ def cmd_check(args):
     return 0
 
 
+def cmd_chords(args):
+    out_root = Path(args.out or json.loads(CONFIG.read_text())["output_folder"]).expanduser()
+    book, added = chordbook.update(out_root)
+    print(json.dumps({"chord_book": {"file": str(book), "new_shapes": [f"{n} {f}" for n, f in added]}},
+                     indent=2, ensure_ascii=False))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="songsheet", description="Make one-page guitar song sheets.")
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("chords", help="rebuild the chord book in the output folder")
+    p.add_argument("--out", help="folder to read and write (default: the vault folder in data/config.json)")
+    p.set_defaults(func=cmd_chords)
     for name, func in (("check", cmd_check), ("make", cmd_make)):
         p = sub.add_parser(name)
         p.add_argument("song", help="song text file, or - to read from stdin")
