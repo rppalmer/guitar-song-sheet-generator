@@ -135,6 +135,8 @@ def _can_break_before(rows, i):
         return False  # a chord row stays with the lyric under it
     if before[0] == "label":
         return False  # a section label stays with its first line
+    if before == ("text", ""):
+        return False  # a blank row (the gap between tab staves) stays with what follows
     if _is_tab(before) and _is_tab(here):
         # Inside a run of tab rows, only break between staves of six strings.
         run_start = i - 1
@@ -190,7 +192,10 @@ def build_html(heading, details, chart, blocks, font_pt, split_all=False):
         chunks = split_everywhere(b.rows) if split_all else split_tall(b.rows, max_rows)
         for n, chunk in enumerate(chunks):
             css_class = ' class="gss-continued"' if n < len(chunks) - 1 else ""
-            body += f"<pre{css_class}>{rows_to_html(chunk)}</pre>"
+            text = rows_to_html(chunk)
+            if text.startswith("\n"):
+                text = "\n" + text  # HTML drops a newline right after <pre>; keep the blank row
+            body += f"<pre{css_class}>{text}</pre>"
     body_class = "gss-body gss-tight" if split_all else "gss-body"
     return (
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'

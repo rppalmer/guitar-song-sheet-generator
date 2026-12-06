@@ -19,12 +19,20 @@ from songsheet.chords import STANDARD_TUNING, identify
 _TAB_BODY = r"[-0-9|hpbrxX/\\~^().*<>sv=]"
 _TAB_ROW = re.compile(rf"^\s*([A-Ga-g][#b]?)\s*\|({_TAB_BODY}*)\s*$")
 _TAB_TAIL = re.compile(rf"^\s*({_TAB_BODY}+)\s*$")
+# A repeat count written after one of the rows: "D|--0--| x2" or "(x2)".
+_ROW_REPEAT = re.compile(r"\s+\(?[xX]\s?(\d+)\)?\s*$")
 MIN_STRINGS = 4
 MIN_EVENTS_IN_REPEAT = 2
 
 
+def _without_repeat(line):
+    """The row without a trailing repeat count, and the count (1 if none)."""
+    m = _ROW_REPEAT.search(line)
+    return (line[:m.start()], int(m.group(1))) if m else (line, 1)
+
+
 def _is_row(line):
-    m = _TAB_ROW.match(line)
+    m = _TAB_ROW.match(_without_repeat(line)[0])
     return bool(m) and m.group(2).count("-") >= 3
 
 
@@ -34,14 +42,16 @@ def _is_tail(line):
 
 
 def read_tab(lines, i):
-    """If a tab block starts at lines[i], return (rows, index after it). Otherwise None.
-    rows is a list of (string name, body) pairs, top row first, as written."""
+    """If a tab block starts at lines[i], return (rows, index after it, repeat count).
+    Otherwise None. rows is a list of (string name, body) pairs, top row first, as written.
+    The repeat count is 1 unless a row ends with one, like "| x2"."""
     end = i
     while end < len(lines) and _is_row(lines[end]):
         end += 1
     if end - i < MIN_STRINGS:
         return None
-    rows = [list(_TAB_ROW.match(l).groups()) for l in lines[i:end]]
+    rows = [list(_TAB_ROW.match(_without_repeat(l)[0]).groups()) for l in lines[i:end]]
+    repeat = max(_without_repeat(l)[1] for l in lines[i:end])
     n = len(rows)
     # A website that wraps long tab puts the rest of each string on its own line, in the same order.
     while end + n <= len(lines) and all(_is_tail(l) for l in lines[end:end + n]):
@@ -49,7 +59,7 @@ def read_tab(lines, i):
             row[1] += tail.strip()
         end += n
     width = max(len(body) for _, body in rows)
-    return [(name, body.ljust(width, "-")) for name, body in rows], end
+    return [(name, body.ljust(width, "-")) for name, body in rows], end, repeat
 
 
 # ---------- notes ----------
@@ -189,11 +199,15 @@ def resolve_tabs(song, tuning=STANDARD_TUNING):
                 before = out[-1] if out else None
                 if before and before.kind == "chords" and [n for _, n in before.chords] == names:
                     continue  # the chord name is already written above the tab
-                out.append(Line("chords", [(0, n) for n in names]))
+                out.append(Line("chords", [(0, n) for n in names], repeat_mark=line.repeat_mark))
                 continue
+            written = int(line.repeat_mark[2:-1]) if line.repeat_mark else 1  # "| x2" on the tab
             unit, count = find_repeat(line.tab)
             if count > 1:
-                line.tab, line.repeat_mark = unit, f"(x{count})"
+                line.tab = unit
+            count *= written
+            if count > 1:
+                line.repeat_mark = f"(x{count})"
             report.append({"section": section.label or "(no label)",
                            "result": "kept (picked notes)", "repeat": count})
             out.append(line)

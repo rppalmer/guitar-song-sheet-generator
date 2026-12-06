@@ -222,8 +222,12 @@ def layout(song, width, merge_long_repeats=False):
         if section.label is not None:
             block.rows.append(("label", _label_text(section)))
         if not is_reference:
+            prev_kind = None
             for lines, count in consolidate_lines(section.lines):
                 rows = _line_rows(lines, count, width)
+                if lines[0].kind == "tab" and prev_kind == "tab":
+                    rows = [("text", "")] + rows  # a gap between staves, so each reads on its own
+                prev_kind = lines[0].kind
                 if count > 1 and lines[0].kind in ("pair", "lyric") and _text_rows(rows) > 1:
                     rows = _line_rows(lines, 1, width)
                     if merge_long_repeats:

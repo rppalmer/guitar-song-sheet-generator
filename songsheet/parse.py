@@ -277,7 +277,7 @@ def parse_song(text):
             song.sections.append(current)
         tab = read_tab(lines, i - 1)
         if tab:
-            current.lines.append(Line("tab", tab=tab[0]))
+            current.lines.append(Line("tab", tab=tab[0], repeat_mark=f"(x{tab[2]})" if tab[2] > 1 else ""))
             i = tab[1]
             continue
         chords = chords_on_line(line)

@@ -82,6 +82,13 @@ class Rows(unittest.TestCase):
         self.assertEqual(chunks[0], rows[:4])  # label, chords, lyric and its wrapped end
         self.assertEqual(chunks[1], rows[4:])
 
+    def test_a_piece_starting_with_a_blank_row_keeps_it_in_the_html(self):
+        from songsheet.format import Block
+        from songsheet.render import build_html
+        rows = [("text", "one"), ("text", ""), ("text", "two")]
+        page = build_html("t", "", [], [Block(None, rows)], 10, split_all=True)
+        self.assertIn("<pre>\n\ntwo</pre>", page)  # the browser drops the first newline only
+
     def test_column_width_at_the_size_tested_by_hand(self):
         self.assertEqual(width_for(10.5), 40)
 

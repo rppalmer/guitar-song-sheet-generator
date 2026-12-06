@@ -186,13 +186,16 @@ def cmd_make(args):
                 report["warnings"].append(
                     "It only fits on one page with some sections continuing in the next column.")
             else:
-                # Two pages, then. Small text gains nothing there, so use the largest
-                # size that fits two pages, at the normal sizes only.
-                two = fit(song, FONT_SIZES, width_for, pages_for, max_pages=2)
-                if two.pages <= 2:
-                    result = two
+                # Two pages, then: the largest size that fits two pages, with sections
+                # whole or continuing in the next column, whichever allows larger text.
+                whole = fit(song, sizes, width_for, pages_for, max_pages=2)
+                cont = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True), max_pages=2)
+                options = [(r, flag) for r, flag in ((whole, False), (cont, True)) if r.pages <= 2]
+                if options:
+                    result, flag = max(options, key=lambda o: (o[0].font_pt, not o[1]))
                 else:
-                    pages_for(result.blocks, result.font_pt)  # put the unsplit PDF back
+                    flag = False
+                pages_for(result.blocks, result.font_pt, split_all=flag)  # the PDF of the one chosen
         # fit() returns the layout it rendered last, so tmp_pdf already holds its PDF.
         font_pt, width, blocks, pages = result.font_pt, result.width, result.blocks, result.pages
         chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)

@@ -68,6 +68,16 @@ class ReadingTab(unittest.TestCase):
         self.assertTrue(tab[3][1].endswith("-7---------|"))
         self.assertEqual(len({len(body) for _, body in tab}), 1)
 
+    def test_a_repeat_count_after_one_row_keeps_the_tab_whole(self):
+        text = ("[Interlude]\ne|---------|--3--|\nB|---------|--3--|\nG|---------|--0--|\n"
+                "D|-----0--2|--0--| x2\nA|--0h2----|--2--|\nE|-3-------|--3--|\n")
+        song = parse_song(text)
+        resolve_tabs(song)
+        lines = song.sections[0].lines
+        self.assertEqual([l.kind for l in lines], ["tab"])
+        self.assertEqual(lines[0].repeat_mark, "(x2)")
+        self.assertEqual(len(lines[0].tab), 6)
+
     def test_the_chord_name_above_a_tab_is_not_paired_with_it_as_a_lyric(self):
         song = parse_song(WRAPPED_INTRO)
         lines = song.sections[0].lines
@@ -138,6 +148,12 @@ class Repeats(unittest.TestCase):
 
 
 class Wrapping(unittest.TestCase):
+    def test_separate_staves_get_a_blank_row_between_them(self):
+        stave = "e|--0--|\nB|--1--|\nG|--0--|\nD|--2--|\nA|--3--|\nE|-----|\n"
+        song = parse_song("[Intro]\n" + stave + "\n" + stave.replace("0", "3", 1))
+        rows = layout(song, 40)[0].rows
+        self.assertEqual([r for r in rows if r[0] == "text"][6], ("text", ""))
+
     def test_short_tab_stays_on_one_staff_with_the_count_on_the_top_string(self):
         rows = wrap_tab([("e", "--0--|"), ("B", "--1--|")], 40, "(x2)")
         self.assertEqual(rows, ["e|--0--| (x2)", "B|--1--|"])
