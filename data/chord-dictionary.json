@@ -1,0 +1,57 @@
+{
+  "about": "Preferred fingerings, low E string first. x = not played. Every entry is checked by the tests. Edit freely: your own shapes go here.",
+  "chords": {
+    "C": "x32010",
+    "D": "xx0232",
+    "E": "022100",
+    "F": "xx3211",
+    "G": "320003",
+    "A": "x02220",
+    "B": "x2444x",
+
+    "Cm": "x3101x",
+    "Dm": "xx0231",
+    "Em": "022000",
+    "Fm": "xx3111",
+    "F#m": "xx4222",
+    "Gm": "xx5333",
+    "Am": "x02210",
+    "Bm": "xx4432",
+
+    "C7": "x32310",
+    "D7": "xx0212",
+    "E7": "020100",
+    "G7": "320001",
+    "A7": "x02020",
+    "B7": "x21202",
+
+    "Cmaj7": "x32000",
+    "Dmaj7": "xx0222",
+    "Fmaj7": "xx3210",
+    "Gmaj7": "320002",
+    "Amaj7": "x02120",
+
+    "Dm7": "xx0211",
+    "Em7": "022030",
+    "Am7": "x02010",
+    "Bm7": "x20202",
+
+    "Dsus2": "xx0230",
+    "Dsus4": "xx0233",
+    "Asus2": "x02200",
+    "Asus4": "x02230",
+    "Esus4": "022200",
+    "Gsus4": "330013",
+    "Cadd9": "x32030",
+
+    "E5": "022xxx",
+    "A5": "x022xx",
+    "D5": "xx023x",
+    "G5": "355xxx",
+    "C5": "x355xx",
+
+    "G/B": "x20003",
+    "C/G": "332010",
+    "D/F#": "200232"
+  }
+}

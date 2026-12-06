@@ -1,0 +1,156 @@
+"""Build the two outputs from formatted rows:
+- the Obsidian note: plain text in code blocks, for reading on a phone and easy hand editing
+- the PDF: two columns and bold chords, printed by Microsoft Edge or Google Chrome in headless mode
+"""
+
+import html
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from songsheet.chords import STANDARD_TUNING, NOTE_NAMES, _parse_fingering, _parse_tuning
+
+CSS = Path(__file__).resolve().parent / "print.css"
+
+# US Letter with half-inch margins leaves 7.5 inches (540 points) across.
+PAGE_WIDTH_PT = 540
+CHAR_WIDTH_EM = 0.6021  # Menlo's character width as a share of the font size
+FONT_SIZES = [12, 11.5, 11, 10.5, 10, 9.5, 9]  # tried largest first
+
+BROWSERS = [
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+]
+
+
+def width_for(font_pt):
+    """Characters that fit on one line of one column at this font size (one spare for safety)."""
+    column = (PAGE_WIDTH_PT - 2 * font_pt) / 2  # the gap between columns is 2em
+    return int(column // (CHAR_WIDTH_EM * font_pt)) - 1
+
+
+def full_width_for(font_pt):
+    return int(PAGE_WIDTH_PT // (CHAR_WIDTH_EM * font_pt)) - 1
+
+
+# ---------- chord chart ----------
+
+def _string_labels(tuning):
+    if re.sub(r"\s", "", tuning) == STANDARD_TUNING:
+        return ["e", "B", "G", "D", "A", "E"]
+    return [NOTE_NAMES[n] for n in reversed(_parse_tuning(tuning))]
+
+
+def chart_rows(order, fingerings, width, tuning=STANDARD_TUNING):
+    """The chord chart: names across the top, six strings below, high e on top.
+    Starts a second chart underneath if the chords don't fit across."""
+    labels = _string_labels(tuning)
+    cells = []
+    for name in order:
+        fingering = fingerings.get(name)
+        frets = ["?"] * 6 if not fingering else ["x" if f is None else str(f) for f in _parse_fingering(fingering)]
+        cells.append((name, frets, max([len(name), 2] + [len(f) for f in frets]) + 3))
+
+    groups, group, used = [], [], 3
+    for cell in cells:
+        if group and used + cell[2] > width:
+            groups.append(group)
+            group, used = [], 3
+        group.append(cell)
+        used += cell[2]
+    if group:
+        groups.append(group)
+
+    rows = []
+    for g_index, group in enumerate(groups):
+        if g_index:
+            rows.append(("text", ""))
+        names, col = [], 2
+        for name, _, w in group:
+            names.append((col + 2, name))
+            col += w
+        rows.append(("chords", names))
+        for s in range(6):
+            string = 5 - s  # high e first
+            row = labels[s] + "|"
+            for _, frets, w in group:
+                row += "--" + frets[string] + "-" * (w - 2 - len(frets[string]))
+            rows.append(("text", row + "-"))
+    return rows
+
+
+# ---------- rows to text and HTML ----------
+
+def _chord_line(chords, wrap=lambda s: s):
+    out, col = [], 0
+    for c, name in chords:
+        out.append(" " * (c - col) + wrap(name))
+        col = c + len(name)
+    return "".join(out)
+
+
+def rows_to_text(rows):
+    return "\n".join(_chord_line(v) if k == "chords" else v for k, v in rows)
+
+
+def rows_to_html(rows):
+    out = []
+    for kind, value in rows:
+        if kind == "chords":
+            out.append(_chord_line(value, lambda n: f"<b>{html.escape(n)}</b>"))
+        elif kind == "label":
+            out.append(f"<b>{html.escape(value)}</b>")
+        else:
+            out.append(html.escape(value))
+    return "\n".join(out)
+
+
+# ---------- the two outputs ----------
+
+def build_note(heading, details, chart, blocks, pdf_name):
+    parts = [f"# {heading}", ""]
+    if details:
+        parts += [details, ""]
+    parts += [f"Print version: [[{pdf_name}]]", "", "```", rows_to_text(chart), "```", "", "```",
+              "\n\n".join(rows_to_text(b.rows) for b in blocks), "```", ""]
+    return "\n".join(parts)
+
+
+def build_html(heading, details, chart, blocks, font_pt):
+    css = CSS.read_text().replace("--gss-font-size: 10.5pt", f"--gss-font-size: {font_pt}pt")
+    details_html = f'<p class="details">{html.escape(details)}</p>' if details else ""
+    body = "".join(f"<pre>{rows_to_html(b.rows)}</pre>" for b in blocks)
+    return (
+        f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'
+        f'<body><div class="guitar-song-sheet"><h1>{html.escape(heading)}</h1>{details_html}'
+        f"<pre>{rows_to_html(chart)}</pre><div class=\"gss-body\">{body}</div></div></body></html>"
+    )
+
+
+def find_browser():
+    for path in BROWSERS:
+        if Path(path).exists():
+            return path
+    for name in ("microsoft-edge", "google-chrome", "chromium", "chromium-browser"):
+        if shutil.which(name):
+            return shutil.which(name)
+    return None
+
+
+def html_to_pdf(page_html, pdf_path):
+    """Print the page to PDF with a headless browser. Returns the number of pages."""
+    browser = find_browser()
+    if not browser:
+        raise RuntimeError("Needs Microsoft Edge or Google Chrome to make the PDF.")
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "sheet.html"
+        page.write_text(page_html)
+        subprocess.run(
+            [browser, "--headless", "--disable-gpu", "--no-pdf-header-footer",
+             f"--user-data-dir={Path(tmp) / 'profile'}", f"--print-to-pdf={pdf_path}", page.as_uri()],
+            check=True, capture_output=True, timeout=120,
+        )
+    return len(re.findall(rb"/Type\s*/Page[^s]", Path(pdf_path).read_bytes()))

@@ -48,6 +48,14 @@ class ChordAndLyricLines(unittest.TestCase):
         self.assertEqual(line.kind, "chords")
         self.assertEqual([c for _, c in line.chords], ["Em", "C", "D"])
 
+    def test_repeat_mark_on_a_chord_line_is_kept(self):
+        line = parse_song("[Intro]\n| Am | F | C | G | (x2)\n").sections[0].lines[0]
+        self.assertEqual(line.repeat_mark, "(x2)")
+
+    def test_repeat_mark_written_as_2x_is_standardized(self):
+        line = parse_song("[Intro]\nAm F 2x\n").sections[0].lines[0]
+        self.assertEqual(line.repeat_mark, "(x2)")
+
 
 class Sections(unittest.TestCase):
     def test_labels_are_standardized(self):

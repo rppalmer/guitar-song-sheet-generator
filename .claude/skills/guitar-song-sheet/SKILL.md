@@ -1,0 +1,84 @@
+---
+name: guitar-song-sheet
+description: Turn a pasted guitar song (chords written above lyrics, from OneNote, a website, or typed) into a one-page printable song sheet with a chord chart, saved in the user's Obsidian vault as a note and a PDF. Use when the user pastes a song with chords, asks for a song sheet, or asks to add a song to their binder or Music2 folder.
+---
+
+# Guitar song sheet
+
+Makes two files per song in the user's Obsidian vault, in a folder named "Artist - Title":
+
+- **A note** (`.md`): plain text in code blocks. For reading on a phone and editing by hand.
+- **A PDF**: one US Letter page, chord chart at the top, two columns, bold chords. For the binder.
+
+The tool lives in this project's folder, the one that holds `songsheet/`. Run every command from there.
+
+## About the user
+
+- Plays acoustic rhythm guitar and sings. Recreational, not a pro. Prefers simple shapes.
+- Their own arrangement is the authority, even when it differs from the recording.
+- Their charts often write 0 for strings they don't play. They play D as xx0232 and B as x2444x.
+- They want plain-English replies: short sentences, no jargon walls.
+
+## Steps
+
+1. **Get the artist and title.** If the paste doesn't make them clear, ask.
+
+2. **Save the song text exactly as given** to a file in the scratchpad, such as `song.txt`. Copy it character for character. The spaces decide where each chord sits, so don't tidy them. Don't fix lyrics, typos or chords. If the user gave a file path, use that file instead.
+
+3. **Check it:**
+   ```
+   python3 -m songsheet check SONG.txt --artist "ARTIST" --title "TITLE"
+   ```
+   This prints a report and writes nothing.
+
+4. **Tell the user only what needs their attention.** Read the report:
+   - `problem: true` on a chord: say what their fingering really plays and what the tool used instead. Ask if that's right.
+   - `source: "yours, fixed"`: mention it in one line, such as "I assumed you don't play the open low strings on C and D."
+   - `source: "generated"`: say the shape was found by search and give it.
+   - `warnings`: pass each one on in plain words.
+   - `sections`: check the order makes sense. If you see "(no label)", ask what that part is.
+
+   If nothing needs attention, go straight to step 6.
+
+5. **Apply the answers with options**, not by editing the song text:
+   - `--fingering G=320003` (one per chord; repeat the option for more)
+   - `--capo 2`
+   - `--tuning DADGAD`
+
+   Only edit the saved song text to fix its structure, such as adding a missing section label, and only with the user's OK.
+
+6. **Make it:**
+   ```
+   python3 -m songsheet make SONG.txt --artist "ARTIST" --title "TITLE" [options]
+   ```
+   If it refuses because the song already exists, ask before adding `--force`. The user may have edited that note by hand.
+
+7. **Look at the PDF before saying it's done.** Read the PDF file and check that chords sit over words and nothing looks broken. Then tell the user where the files are, and whether the song fit on one page.
+
+## Rules
+
+- **Never change lyrics or chords on the sheet without saying so.** Suggestions go in your message, not on the sheet.
+- **Don't invent a capo or a tuning.** Standard tuning is assumed unless the song or the user says otherwise.
+- **Don't look the song up online** unless the user asks.
+- **Don't do chord math from memory.** Use the checker:
+  ```
+  python3 -c "from songsheet.chords import check, identify; print(check('G', '320003')); print(identify('020030'))"
+  ```
+- **Simpler chords:** if a chord is hard (a barre, four fretted strings, or high on the neck), you may suggest an easier one in your message, like Cmaj7 to C. Say that it changes the sound. The user decides.
+
+## How the tool places chords
+
+The tool does this; you don't need to.
+
+- A chord in the middle of a word moves to the start of that word.
+- A chord in the gap between words moves to the next word.
+- A chord past the end of the words goes right after the last word. The user reads these as a change into the next line.
+- Long lines wrap at word breaks, and each chord stays over its word. The note and the PDF wrap the same way.
+- A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing differences don't count. If copies disagree, the first copy wins.
+- The text size is the largest that fits on one page, from 12pt down to 9pt.
+
+## Maintenance
+
+- **Preferred shapes:** `data/chord-dictionary.json`. Run the tests after editing it; they check every entry.
+- **Vault folder:** `data/config.json`.
+- **Tests:** `python3 -m unittest`. The PDF tests need Microsoft Edge or Google Chrome.

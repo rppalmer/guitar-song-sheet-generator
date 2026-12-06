@@ -1,0 +1,57 @@
+/*
+  Print layout for the song sheet PDF: full-width title and chord chart,
+  two-column song body, bold chords. The font size is filled in by render.py,
+  which tries sizes from largest to smallest until the song fits on one page.
+*/
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color: #000;
+  background: #fff;
+}
+
+.guitar-song-sheet {
+  --gss-font-size: 10.5pt;
+  --gss-line-height: 1.2;
+}
+
+.guitar-song-sheet h1 {
+  font-size: 16pt;
+  margin: 0 0 0.2em 0;
+}
+
+.guitar-song-sheet p.details {
+  font-size: 11pt;
+  margin: 0 0 0.4em 0;
+}
+
+/* Fixed-width text so chords stay over their words. Menlo is 0.6 of the font size wide per character. */
+.guitar-song-sheet pre {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: var(--gss-font-size);
+  line-height: var(--gss-line-height);
+  white-space: pre;
+  overflow: visible;
+  margin: 0 0 0.9em 0;
+  padding: 0;
+}
+
+.guitar-song-sheet pre b {
+  font-weight: 700;
+}
+
+/* Song body in two columns. A section never splits across columns. */
+.guitar-song-sheet .gss-body {
+  column-count: 2;
+  column-gap: 2em;
+}
+
+.guitar-song-sheet .gss-body pre {
+  break-inside: avoid;
+}
+
+@page {
+  size: letter portrait;
+  margin: 0.5in;
+}

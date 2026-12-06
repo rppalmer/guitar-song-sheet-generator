@@ -22,6 +22,7 @@ class Line:
     kind: str                                   # "pair", "chords" or "lyric"
     chords: list = field(default_factory=list)  # (column, chord name) pairs
     lyric: str | None = None
+    repeat_mark: str = ""                       # like "(x2)" at the end of a chord line
 
 
 @dataclass
@@ -83,6 +84,15 @@ def chords_on_line(line):
             return None
         chords.append((m.start(), name))
     return chords or None
+
+
+def repeat_mark_on_line(line):
+    """'(x2)', 'x2' or '2x' on a chord line, standardized to '(x2)'. Empty if none."""
+    for token in line.split():
+        m = re.match(r"^\(?\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×])\s*\)?$", token, re.I)
+        if m:
+            return f"(x{m.group(1) or m.group(2)})"
+    return ""
 
 
 # ---------- section labels ----------
@@ -222,7 +232,7 @@ def parse_song(text):
                 current.lines.append(Line("pair", chords, nxt))
                 i += 1
             else:
-                current.lines.append(Line("chords", chords))
+                current.lines.append(Line("chords", chords, repeat_mark=repeat_mark_on_line(line)))
         else:
             current.lines.append(Line("lyric", lyric=line))
     return song

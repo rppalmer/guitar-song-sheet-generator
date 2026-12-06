@@ -1,0 +1,33 @@
+# Guitar song sheets
+
+Turns a song written as chords over lyrics into a one-page sheet for a binder, plus a plain-text note for reading on a phone in Obsidian.
+
+The usual way in is the `guitar-song-sheet` skill in `.claude/skills/`. Paste a song into Claude Code in this folder and ask for a song sheet. The skill explains each step.
+
+## Running it by hand
+
+```
+python3 -m songsheet check SONG.txt --artist "Test Band" --title "Paper Lantern"
+python3 -m songsheet make  SONG.txt --artist "Test Band" --title "Paper Lantern"
+```
+
+`check` reports chord problems and writes nothing. `make` writes `Artist - Title/Artist - Title.md` and `.pdf` into the vault folder set in `data/config.json`.
+
+Options: `--capo N`, `--tuning DADGAD`, `--fingering G=320003` (repeatable), `--out FOLDER`, `--force`.
+
+## What's where
+
+- `songsheet/parse.py`: reads the pasted song. Handles OneNote's two-column paste, section labels, chord charts, capo and tuning.
+- `songsheet/chords.py`: works out the notes a fingering plays and checks them against the chord name.
+- `songsheet/voicings.py`: picks the fingering for each chord. Order: yours, yours with unplayed strings muted, the dictionary, then a search for a simple shape.
+- `songsheet/format.py`: places chords over words, wraps lines, collapses repeated sections.
+- `songsheet/render.py` and `print.css`: build the note and the PDF. The PDF is printed by Microsoft Edge or Google Chrome in headless mode.
+- `data/chord-dictionary.json`: preferred shapes. Edit freely; the tests check every entry.
+
+Needs Python 3.10 or newer and Microsoft Edge or Google Chrome. Nothing else to install.
+
+## Tests
+
+```
+python3 -m unittest
+```
