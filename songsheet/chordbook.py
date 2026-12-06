@@ -5,14 +5,17 @@ It is rebuilt from the song notes themselves, not from a separate list. So it pi
 hand edits to a note, and a deleted song drops out. `make` rebuilds it after each song.
 """
 
+import html
 import re
 from pathlib import Path
 
 from songsheet.chords import STANDARD_TUNING
-from songsheet.render import chart_rows
+from songsheet.render import CSS, chart_rows, find_browser, full_width_for, html_to_pdf, rows_to_html, rows_to_text
 
 BOOK_NAME = "Chords.md"
+PDF_NAME = "Chords.pdf"
 WIDTH = 60  # characters across; narrow enough to read on a phone
+PRINT_PT = 11  # text size in the PDF; its charts use the full page width at this size
 STANDARD_LABELS = "e B G D A E"
 
 _STRING_ROW = re.compile(r"^\s*([A-Ga-g][#b]?)\|(.*)$")
@@ -67,44 +70,67 @@ def _sort_key(name):
     return (m.group(1), {"b": 0, "": 1, "#": 2}[m.group(2)], m.group(3))
 
 
-def build_book(shapes):
-    out = ["# Chords", "",
-           "Every chord shape used in the song sheets in this folder.",
-           "Rebuilt automatically each time a song sheet is made.", ""]
+def _sections(shapes, width):
+    """The book's parts in order: (heading level, heading, charts). Each chart is the rows of
+    one six-string chart: chord names on top, then the strings. A letter with more chords
+    than fit across gets several charts."""
+    out = []
     for labels in sorted(shapes, key=lambda l: l != STANDARD_LABELS):
         by_name = shapes[labels]
         if labels != STANDARD_LABELS:
-            out += [f"## Tuning: {' '.join(reversed(labels.split()))}", ""]
-        letters = sorted({_sort_key(n)[0] for n in by_name})
-        for letter in letters:
+            out.append((2, f"Tuning: {' '.join(reversed(labels.split()))}", []))
+        tuning = STANDARD_TUNING if labels == STANDARD_LABELS else "".join(reversed(labels.split()))
+        for letter in sorted({_sort_key(n)[0] for n in by_name}):
             names = sorted((n for n in by_name if _sort_key(n)[0] == letter), key=_sort_key)
             fingerings, alternatives = {}, {}
             for name in names:
                 ordered = sorted(by_name[name].items(), key=lambda kv: -len(kv[1]))
                 fingerings[name] = ordered[0][0]
                 alternatives[name] = [f for f, _ in ordered[1:]]
-            tuning = STANDARD_TUNING if labels == STANDARD_LABELS else "".join(reversed(labels.split()))
-            rows = chart_rows(names, fingerings, WIDTH, tuning, alternatives)
-            chart = []
-            for kind, value in rows:
-                if kind == "chords":
-                    line, col = "", 0
-                    for c, n in value:
-                        line += " " * (c - col) + n
-                        col = c + len(n)
-                    chart.append(line)
-                else:
-                    chart.append(value)
-            heading = "##" if labels == STANDARD_LABELS else "###"
-            out += [f"{heading} {letter}", "", "```", *chart, "```", ""]
+            rows = chart_rows(names, fingerings, width, tuning, alternatives)
+            charts = [rows[i:i + 7] for i in range(0, len(rows), 8)]  # 7 rows, then a blank row
+            out.append((2 if labels == STANDARD_LABELS else 3, letter, charts))
+    return out
+
+
+def build_book(shapes):
+    out = ["# Chords", "",
+           "Every chord shape used in the song sheets in this folder.",
+           "Rebuilt automatically each time a song sheet is made.", "",
+           f"Print version: [[{PDF_NAME}]]", ""]
+    for level, heading, charts in _sections(shapes, WIDTH):
+        out += [f"{'#' * level} {heading}", ""]
+        if charts:
+            out += ["```", "\n\n".join(rows_to_text(c) for c in charts), "```", ""]
     return "\n".join(out)
 
 
-def update(root):
-    """Rebuild the chord book. Returns (path, shapes added since the last build)."""
+def build_book_html(shapes, font_pt=PRINT_PT):
+    """The printable chord book. Each chart is one block a page break can't split, and a
+    heading is kept together with the first chart under it."""
+    css = CSS.read_text().replace("--gss-font-size: 10.5pt", f"--gss-font-size: {font_pt}pt")
+    body, waiting = "", ""
+    for level, heading, charts in _sections(shapes, full_width_for(font_pt)):
+        head = waiting + f"<h{level}>{html.escape(heading)}</h{level}>"
+        if not charts:
+            waiting = head  # a tuning heading goes in the same block as the first chart under it
+            continue
+        waiting = ""
+        blocks = [f"<pre>{rows_to_html(c)}</pre>" for c in charts]
+        body += f'<div class="gss-keep">{head}{blocks[0]}</div>' + "".join(
+            f'<div class="gss-keep">{b}</div>' for b in blocks[1:])
+    return (f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'
+            f'<body><div class="guitar-song-sheet gss-book"><h1>Chords</h1>{body}</div></body></html>')
+
+
+def update(root, pdf=True):
+    """Rebuild the chord book, and its PDF when pdf is true and a browser is installed.
+    Returns (path, shapes added since the last build)."""
     path = Path(root) / BOOK_NAME
     before = {(n, f) for n, f, _ in read_chart(path.read_text(), every_block=True)} if path.exists() else set()
     shapes = collect(root)
     path.write_text(build_book(shapes))
+    if pdf and find_browser():
+        html_to_pdf(build_book_html(shapes), Path(root) / PDF_NAME)
     after = {(name, frets) for by_name in shapes.values() for name, f in by_name.items() for frets in f}
     return path, sorted(after - before, key=lambda nf: _sort_key(nf[0]))

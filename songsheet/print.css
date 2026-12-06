@@ -63,6 +63,22 @@ body {
   margin-bottom: 0.5em;
 }
 
+/* The chord book (chordbook.py): one column. A chart is never split by a page break,
+   and a heading stays with the chart under it. */
+.gss-book h2 {
+  font-size: 13pt;
+  margin: 0.6em 0 0.3em 0;
+}
+
+.gss-book h3 {
+  font-size: 11.5pt;
+  margin: 0.5em 0 0.3em 0;
+}
+
+.gss-book .gss-keep {
+  break-inside: avoid;
+}
+
 @page {
   size: letter portrait;
   margin: 0.5in;
