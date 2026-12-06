@@ -64,7 +64,7 @@ def split_onenote_columns(text):
 # ---------- chord lines ----------
 
 # Things that can sit on a chord line without making it a lyric: bar lines, repeat marks, "no chord".
-_IGNORABLE = re.compile(r"^(\|+|:?\|\|?:?|\(?\s*[x×]\s*\d+\s*\)?|\(?\d+\s*[x×]\)?|-+|N\.?C\.?|%)$", re.I)
+_IGNORABLE = re.compile(r"^(\|+|:?\|\|?:?|[(\[]?\s*[x×]\s*\d+\s*[)\]]?|[(\[]?\d+\s*[x×][)\]]?|-+|N\.?C\.?|%)$", re.I)
 
 
 def _chord_name(token):
@@ -94,7 +94,11 @@ def chords_on_line(line):
 
 
 def _marked_chord(token):
-    """A chord name, keeping a trailing "*" that websites use for "strum once": G* stays G*."""
+    """A chord name, keeping a trailing "*" that websites use for "strum once": G* stays G*.
+    A chord in brackets, a quick or optional chord, keeps them too: (E) stays (E)."""
+    if len(token) > 2 and token[0] == "(" and token[-1] == ")":
+        inner = _marked_chord(token[1:-1])
+        return inner and f"({inner})"
     star = token.endswith("*") and len(token) > 1
     name = _chord_name(token[:-1] if star else token)
     return name and name + ("*" if star else "")
@@ -115,7 +119,7 @@ def _chord_run(token, column):
 def repeat_mark_on_line(line):
     """'(x2)', 'x2' or '2x' on a chord line, standardized to '(x2)'. Empty if none."""
     for token in line.split():
-        m = re.match(r"^\(?\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×])\s*\)?$", token, re.I)
+        m = re.match(r"^[(\[]?\s*(?:[x×]\s*(\d+)|(\d+)\s*[x×])\s*[)\]]?$", token, re.I)
         if m:
             return f"(x{m.group(1) or m.group(2)})"
     return ""

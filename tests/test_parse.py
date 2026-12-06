@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 import unittest
 from pathlib import Path
 
-from songsheet.parse import chords_on_line, parse_song, split_onenote_columns, looks_like_onenote_columns
+from songsheet.parse import chords_on_line, repeat_mark_on_line, parse_song, split_onenote_columns, looks_like_onenote_columns
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -84,6 +84,11 @@ class MarkedChords(unittest.TestCase):
 
     def test_a_dashed_word_is_still_a_lyric(self):
         self.assertIsNone(chords_on_line("A well-known song"))
+
+    def test_bracketed_chords_and_bracketed_repeat_counts(self):
+        self.assertEqual(chords_on_line("C#m - A - (E) - B   [x2]"),
+                         [(0, "C#m"), (6, "A"), (10, "(E)"), (16, "B")])
+        self.assertEqual(repeat_mark_on_line("C#m - A - (E) - B   [x2]"), "(x2)")
 
     def test_bar_lines_stuck_to_chords(self):
         self.assertEqual(chords_on_line("|Dm   Em7/D |Dm |"), [(1, "Dm"), (6, "Em7/D"), (13, "Dm")])

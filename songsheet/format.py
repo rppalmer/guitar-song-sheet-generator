@@ -195,7 +195,7 @@ def chord_order(sections):
     for s in sections:
         for line in s.lines:
             for _, name in line.chords:
-                name = name.rstrip("*")  # "G*" (strum once) is played as G
+                name = re.sub(r"[()*]", "", name)  # "G*" (strum once) and "(E)" are played as G and E
                 if name not in order:
                     order.append(name)
     return order

@@ -115,6 +115,7 @@ The tool does this; you don't need to.
 
 - A chord in the middle of a word moves to the start of that word.
 - A chord in the gap between words moves to the next word.
+- Marked chords keep their mark on the sheet: `G*` (strum once) and `(E)` (a quick or optional chord). The chord chart lists them as plain G and E.
 - A chord past the end of the words goes right after the last word. The user reads these as a change into the next line.
 - Long lines wrap at word breaks, and each chord stays over its word. The note and the PDF wrap the same way.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing and punctuation differences don't count, like an extra comma in one copy. If copies disagree, the first copy wins.
