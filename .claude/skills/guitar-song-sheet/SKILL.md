@@ -35,6 +35,16 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
    If an author's note names a part that has no label, like "Intro arpeggios" above a tab, replace the note with the label, like **[Intro]**. Tell the user in one line what you removed.
 
+   **Then add section labels if the song has none.** Don't ask first; do it every time. Without labels the tool sees the whole song as one section. It can't spot the repeated chorus, and it drops the blank lines between parts, so the sheet is one wall of text. Label it like this:
+   - Split the song into parts at the blank lines. One blank line inside a part can just be a pause; two or more usually mean a new part. Use the lyrics to decide.
+   - A part whose words come back later is the **[Chorus]**. If the chorus has two halves, keep them in one Chorus.
+   - Parts with new words each time are **[Verse 1]**, **[Verse 2]** and so on.
+   - A part that comes once, late in the song, with a different chord pattern is the **[Bridge]**.
+   - Chord-only parts at the start or end are **[Intro]** or **[Outro]**. So are a few lines repeated at the very end, like a last line sung over and over.
+   - If a repeat of the chorus differs only in a small way, like a backing-vocal echo in brackets left out, copy the first chorus over it, so it prints as just **[Chorus]**. Say so in your message, since it changes the words slightly.
+
+   Put a blank line before each label. Tell the user the labels in one line, like "I labelled it Verse 1, Chorus, Verse 2, Chorus, Bridge, Verse 3, Chorus, Outro."
+
 3. **Check it:**
    ```
    python3 -m songsheet check SONG.txt --artist "ARTIST" --title "TITLE"
@@ -47,7 +57,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    - `source: "generated"`: say the shape was found by search and give it.
    - `source: "yours, variant"`: the song's shape has the right bass note but is one note off the chord, like G as 3x0033 (G5, no B). The tool keeps it and adds the usual shape beside it in the chord chart. Say this in one line per chord. Then the user can say whether they want both shapes, only theirs (`--no-alt G`), or only the usual one (`--fingering G=320003`).
    - `warnings`: pass each one on in plain words.
-   - `sections`: check the order makes sense. If you see "(no label)", ask what that part is.
+   - `sections`: check the order makes sense. A "(no label)" left after step 2 means a part you couldn't name: ask what it is.
    - `tabs`: say in one line what happened to each tab. "Replaced with chord names" means every note was part of a strummed chord, so the sheet shows the names instead. "Kept (picked notes)" means some strings are picked on their own, so the tab stays. A `repeat` above 1 means it prints once with a count, like "(x2)".
 
    If nothing needs attention, go straight to step 6.
@@ -68,6 +78,12 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    If it refuses because the song already exists, ask before adding `--force`. The user may have edited that note by hand.
 
 7. **Look at the PDF before saying it's done.** Read the PDF file and check that chords sit over words and nothing looks broken. Then tell the user where the files are, and whether the song fit on one page.
+
+   If the PDF can't be read (for example, the reader says it needs poppler), turn page 1 into an image with the Mac's own previewer and read that instead:
+   ```
+   qlmanage -t -s 1700 -o SCRATCH_FOLDER "PATH/TO/SONG.pdf"
+   ```
+   This only shows page 1. The `pages` count in the report tells you if there are more. Never say the sheet is done without having looked at it one way or the other.
 
 8. **If it fits on one page, leave it.** Some repetition is fine, like a last chorus printed in full. Don't offer to shorten a song that already fits.
 
@@ -103,6 +119,7 @@ The tool does this; you don't need to.
 - Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear.
 - A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.
+- In the PDF, a section stays in one column. Only a section taller than a whole column is split, between lines, so it doesn't push everything onto page 2.
 
 ## How the tool handles tab
 

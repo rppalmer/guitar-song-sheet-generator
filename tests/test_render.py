@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from songsheet.render import chart_rows, find_browser, rows_to_html, rows_to_text, width_for
+from songsheet.render import chart_rows, find_browser, rows_to_html, rows_to_text, split_tall, width_for
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -52,6 +52,25 @@ class Rows(unittest.TestCase):
     def test_html_bolds_chords_and_labels_and_escapes_text(self):
         rows = [("label", "[Verse 1]"), ("chords", [(0, "Em"), (6, "C")]), ("text", "Rock & <roll>")]
         self.assertEqual(rows_to_html(rows), "<b>[Verse 1]</b>\n<b>Em</b>    <b>C</b>\nRock &amp; &lt;roll&gt;")
+
+    def test_a_tall_section_splits_between_lines_not_inside_them(self):
+        rows = [("label", "[Verse]")]
+        for n in range(30):
+            rows += [("chords", [(0, "G")]), ("text", f"line {n}")]
+        chunks = split_tall(rows, 10)
+        self.assertGreater(len(chunks), 1)
+        self.assertEqual(sum(chunks, []), rows)
+        for chunk in chunks:
+            self.assertLessEqual(len(chunk), 10)
+            self.assertNotEqual(chunk[-1][0], "chords")  # a chord row stays with its lyric
+
+    def test_a_tab_stave_is_never_split(self):
+        stave = [("text", f"{s}|--0--|") for s in "EBGDAE"]
+        rows = [("text", "intro")] + stave + stave
+        chunks = split_tall(rows, 8)
+        for chunk in chunks:
+            tab = [r for r in chunk if "|" in r[1]]
+            self.assertIn(len(tab), (0, 6, 12))
 
     def test_column_width_at_the_size_tested_by_hand(self):
         self.assertEqual(width_for(10.5), 40)
@@ -106,6 +125,16 @@ class WholeSong(unittest.TestCase):
             self.assertIn("# Test Band – Paper Lantern", note)
             self.assertIn("[[Test Band - Paper Lantern.pdf]]", note)
             self.assertEqual(note.count("You warmed my hands"), 1)  # repeated chorus collapsed
+
+    def test_a_section_taller_than_a_column_does_not_leave_page_one_empty(self):
+        # One unlabeled section of 45 chord-and-lyric pairs: 90 rows, more than one column holds.
+        # Kept in one piece, it was pushed to page 2 and page 1 held only the chord chart.
+        song = "".join(f"G{' ' * 10}C\nLine number {n} of a song with no labels\n" for n in range(45))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "song.txt"
+            path.write_text(song)
+            report = self.run_cli("make", str(path), "--artist", "A", "--title", "B", "--out", tmp)
+            self.assertEqual(report["pages"], 1)
 
     def test_check_reports_the_wrong_g_without_writing_files(self):
         with tempfile.TemporaryDirectory() as tmp:

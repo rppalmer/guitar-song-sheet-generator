@@ -109,6 +109,55 @@ def rows_to_html(rows):
     return "\n".join(out)
 
 
+# ---------- splitting tall sections ----------
+
+# US Letter is 11 inches tall; half-inch margins leave 720 points. The title, the tuning line
+# and the gaps around the chart take about 60 points. The line height is 1.2 times the font size.
+PAGE_HEIGHT_PT = 720
+HEADER_PT = 60
+LINE_HEIGHT = 1.2
+_TAB_ROW = re.compile(r"^\s*[A-Ga-g]\s*\|")
+
+
+def column_rows(font_pt, chart):
+    """Rows that fit in one column on page 1, under the title and chord chart."""
+    used = HEADER_PT + (len(chart) + 1) * font_pt * LINE_HEIGHT
+    return int((PAGE_HEIGHT_PT - used) // (font_pt * LINE_HEIGHT)) - 1
+
+
+def _is_tab(row):
+    return row[0] == "text" and bool(_TAB_ROW.match(row[1]))
+
+
+def _can_break_before(rows, i):
+    before, here = rows[i - 1], rows[i]
+    if before[0] == "chords":
+        return False  # a chord row stays with the lyric under it
+    if _is_tab(before) and _is_tab(here):
+        # Inside a run of tab rows, only break between staves of six strings.
+        run_start = i - 1
+        while run_start > 0 and _is_tab(rows[run_start - 1]):
+            run_start -= 1
+        return (i - run_start) % 6 == 0
+    if here[0] == "text" and here[1].startswith("  ") and not _TAB_ROW.match(here[1]):
+        return False  # the wrapped end of a long line stays with its start
+    return True
+
+
+def split_tall(rows, max_rows):
+    """Split a section taller than max_rows into pieces that each fit.
+    Sections that fit stay whole; the PDF never splits them."""
+    chunks = []
+    start = 0
+    while len(rows) - start > max_rows:
+        cut = max((i for i in range(start + 1, start + max_rows + 1) if _can_break_before(rows, i)),
+                  default=start + max_rows)
+        chunks.append(rows[start:cut])
+        start = cut
+    chunks.append(rows[start:])
+    return chunks
+
+
 # ---------- the two outputs ----------
 
 def build_note(heading, details, chart, blocks, pdf_name):
@@ -123,7 +172,15 @@ def build_note(heading, details, chart, blocks, pdf_name):
 def build_html(heading, details, chart, blocks, font_pt):
     css = CSS.read_text().replace("--gss-font-size: 10.5pt", f"--gss-font-size: {font_pt}pt")
     details_html = f'<p class="details">{html.escape(details)}</p>' if details else ""
-    body = "".join(f"<pre>{rows_to_html(b.rows)}</pre>" for b in blocks)
+    # A section taller than a column would be pushed whole onto the next page, leaving
+    # page 1 nearly empty. Those, and only those, are split into pieces that each fit.
+    max_rows = column_rows(font_pt, chart)
+    body = ""
+    for b in blocks:
+        chunks = split_tall(b.rows, max_rows)
+        for n, chunk in enumerate(chunks):
+            css_class = ' class="gss-continued"' if n < len(chunks) - 1 else ""
+            body += f"<pre{css_class}>{rows_to_html(chunk)}</pre>"
     return (
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'
         f'<body><div class="guitar-song-sheet"><h1>{html.escape(heading)}</h1>{details_html}'

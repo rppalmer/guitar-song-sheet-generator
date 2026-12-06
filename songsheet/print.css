@@ -41,7 +41,7 @@ body {
   font-weight: 700;
 }
 
-/* Song body in two columns. A section never splits across columns. */
+/* Song body in two columns. A section splits across columns only if it is taller than one. */
 .guitar-song-sheet .gss-body {
   column-count: 2;
   column-gap: 2em;
@@ -49,6 +49,12 @@ body {
 
 .guitar-song-sheet .gss-body pre {
   break-inside: avoid;
+}
+
+/* A section too tall for a column is split into pieces (see render.py). The pieces sit with
+   no gap between them, so they still read as one section. */
+.guitar-song-sheet .gss-body pre.gss-continued {
+  margin-bottom: 0;
 }
 
 @page {
