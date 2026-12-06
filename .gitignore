@@ -1,0 +1,7 @@
+# Generated song sheets (the real copies live in the Obsidian vault)
+output/
+
+# macOS and Python clutter
+.DS_Store
+__pycache__/
+*.pyc

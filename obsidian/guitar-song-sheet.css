@@ -1,0 +1,68 @@
+/*
+  Guitar song sheet layout for Obsidian.
+
+  Only affects notes whose properties include:
+    cssclasses:
+      - guitar-song-sheet
+
+  Install: copy this file into <your vault>/.obsidian/snippets/,
+  then turn it on in Settings > Appearance > CSS snippets.
+*/
+
+.guitar-song-sheet {
+  --gss-font-size: 10.5pt;
+  --gss-line-height: 1.2;
+}
+
+/* The note's file name is shown above the note. The song title is already in the note, so hide it. */
+.guitar-song-sheet .inline-title,
+.guitar-song-sheet .metadata-container {
+  display: none;
+}
+
+.guitar-song-sheet h1 {
+  font-size: 16pt;
+  margin: 0 0 0.4em 0;
+}
+
+/* Chord chart and song sections: fixed-width text, no code-block styling. */
+.guitar-song-sheet pre.gss-chart,
+.guitar-song-sheet pre.gss-section {
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: var(--gss-font-size);
+  line-height: var(--gss-line-height);
+  white-space: pre;
+  overflow: visible;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0 0 0.9em 0;
+  color: inherit;
+}
+
+.guitar-song-sheet pre b {
+  font-weight: 700;
+}
+
+/* Song body in two columns. A section never splits across columns. */
+.guitar-song-sheet .gss-body {
+  column-count: 2;
+  column-gap: 2em;
+}
+
+.guitar-song-sheet .gss-body pre.gss-section {
+  break-inside: avoid;
+}
+
+@page {
+  size: letter portrait;
+  margin: 0.5in;
+}
+
+@media print {
+  .guitar-song-sheet,
+  .guitar-song-sheet pre {
+    color: #000 !important;
+    background: #fff !important;
+  }
+}
