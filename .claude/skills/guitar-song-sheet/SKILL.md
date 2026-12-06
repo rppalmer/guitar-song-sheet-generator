@@ -25,7 +25,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 2. **Save the song text exactly as given** to a file in the scratchpad, such as `song.txt`. Copy it character for character. The spaces decide where each chord sits, so don't tidy them. Don't fix lyrics, typos or chords. If the user gave a file path, use that file instead.
 
-   **Then delete the website text and the author's notes.** Don't ask first; the user wants this every time. Pastes from chord websites start with page text: the song title line, views and saves, author, difficulty, speed, "Transpose", and remarks like "not exactly like the original". Delete all of it, and any author remarks inside the song, such as "best I can do for this bit".
+   **Then delete the website text and the author's notes.** Don't ask first; the user wants this every time. Pastes from chord websites start with page text: the song title line, views and saves, author, difficulty, speed, "Transpose", and remarks like "not exactly like the original". Delete all of it, and any author remarks inside the song, such as "best I can do for this bit". Also delete end-of-song markers, like a lone "X" or "stop" on the last line. The user doesn't want the end of the song marked.
 
    Keep only what is needed to play the song:
    - The tuning and capo lines, as written. The tool reads them, even when the website runs them together, like "Tuning: Eb Ab Db Gb Bb EbCapo: No capo".
