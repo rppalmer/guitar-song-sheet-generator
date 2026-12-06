@@ -65,6 +65,11 @@ class ChooseFingering(unittest.TestCase):
         self.assertEqual(c["fingering"], "x32010")
         self.assertTrue(c["note"])
 
+    def test_a_shape_chosen_on_purpose_keeps_its_open_low_string(self):
+        # A website's "Am/E" shape, given with --fingering: the low E is played.
+        c = choose_fingering("Am", "002210", self.d, exact=True)
+        self.assertEqual((c["fingering"], c["source"]), ("002210", "yours"))
+
     def test_a_wrong_fingering_is_replaced_and_flagged(self):
         c = self.choose("G", "020030")
         self.assertEqual((c["fingering"], c["problem"]), ("320003", True))

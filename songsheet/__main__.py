@@ -104,7 +104,8 @@ def _prepare(args):
 
     dictionary = load_dictionary()
     order = chord_order(song.sections)
-    choices = [choose_fingering(name, supplied.get(name), dictionary, tuning) for name in order]
+    choices = [choose_fingering(name, supplied.get(name), dictionary, tuning, exact=name in overrides)
+               for name in order]
     no_alt = {parse_chord(name).name for name in args.no_alt or []}
     easier = dictionary_alts()
     for choice in choices:

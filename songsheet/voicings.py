@@ -95,9 +95,11 @@ def _close_variant(r):
             and len(r["missing"]) + len(r["extra"]) == 1)
 
 
-def choose_fingering(name, supplied, dictionary, tuning=STANDARD_TUNING):
+def choose_fingering(name, supplied, dictionary, tuning=STANDARD_TUNING, exact=False):
     """Returns {chord, fingering, source, note, problem}.
-    problem is true when something needs your attention, not just an FYI."""
+    problem is true when something needs your attention, not just an FYI.
+    exact: the shape was chosen on purpose (--fingering), so an open low string is
+    kept as played, not assumed to be a string the player skips."""
     chord = parse_chord(name).name
     preferred = dictionary.get(chord)
 
@@ -110,7 +112,7 @@ def choose_fingering(name, supplied, dictionary, tuning=STANDARD_TUNING):
             return result(supplied, "yours")
         if r["ok"]:
             # Plays the chord, but an open low string puts another note in the bass (C as 032010).
-            if preferred in _low_open_mutes(supplied):
+            if not exact and preferred in _low_open_mutes(supplied):
                 return result(preferred, "yours, fixed",
                               f"Your chart has {supplied} (open low string). Used {preferred}, assuming you "
                               f"don't play that string. Tell me if you do; both are a valid {chord}.")
