@@ -15,7 +15,7 @@ python3 -m songsheet make  SONG.txt --artist "Test Band" --title "Paper Lantern"
 
 `make` also rebuilds `Chords.md` in the vault folder: every chord shape used by any song sheet, as chord charts grouped by letter. `python3 -m songsheet chords` rebuilds it on its own.
 
-Options: `--capo N`, `--tuning DADGAD` ("half step down" works too; a guitar tuned down as a whole keeps the usual chord names), `--fingering G=320003` (repeatable), `--alt G=320033` (a second shape shown next to the first in the chord chart; repeatable), `--no-alt G` (don't add the usual shape next to a kept variant like G5 for G), `--smallest 8.5` (let the text go below 9pt to fit one page), `--out FOLDER`, `--force`.
+Options: `--capo N`, `--tuning DADGAD` ("half step down" works too; a guitar tuned down as a whole keeps the usual chord names), `--fingering G=320003` (repeatable), `--alt G=320033` (a second shape shown next to the first in the chord chart; repeatable), `--no-alt G` (don't add the usual shape next to a kept variant like G5 for G), `--smallest 7.5` (how small the text may get to fit one page; default 8), `--out FOLDER`, `--force`.
 
 ## What's where
 

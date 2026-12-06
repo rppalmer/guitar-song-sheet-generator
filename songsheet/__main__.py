@@ -14,8 +14,8 @@ Options for both:
   --fingering G=320003      use this fingering (repeatable); overrides the song's chart
   --alt Amadd9=x02410       also show this shape in the chord chart, next to the main one
                             (repeatable). The song still just says "Amadd9"; the player picks.
-  --smallest 8              let the text go below 9pt, down to this size, to fit one page.
-                            Only when the user asks: small print is hard to read on a stand.
+  --smallest 7.5            how small the text may get to fit one page. Default 8: the user
+                            prefers 8pt on one page to a second page.
   --no-alt G                when the song's own shape is a close variant (G5 for G), the tool
                             keeps it and adds the usual shape beside it. A full barre chord from
                             the dictionary gets its easier version beside it. This leaves those out.
@@ -243,8 +243,8 @@ def main(argv=None):
         p.add_argument("--no-alt", action="append",
                        help="NAME: don't add the usual shape next to a kept variant, e.g. G")
         p.add_argument("--force", action="store_true", help="replace an existing song")
-        p.add_argument("--smallest", type=float,
-                       help="allow text smaller than 9pt, down to this size (7 at the least), to fit one page")
+        p.add_argument("--smallest", type=float, default=8,
+                       help="smallest text size allowed to fit one page (default 8; 7 at the least)")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)
