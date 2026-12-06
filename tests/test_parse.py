@@ -87,6 +87,17 @@ class SongDetails(unittest.TestCase):
         self.assertIsNone(song.capo)
         self.assertEqual(labels(song), ["Verse 1"])
 
+    def test_half_step_down_in_words_is_read(self):
+        for text in ("Half step down", "1/2 step down", "Eb standard", "half-step down"):
+            with self.subTest(text=text):
+                self.assertEqual(parse_song(f"Tuning: {text}\n[Verse 1]\nla\n").tuning, "EbAbDbGbBbEb")
+
+    def test_website_tuning_line_with_capo_run_on(self):
+        song = parse_song("Tuning: Eb Ab Db Gb Bb EbCapo: No capo\n[Verse 1]\nla\n")
+        self.assertEqual((song.tuning, song.capo), ("EbAbDbGbBbEb", None))
+        song = parse_song("Tuning: E A D G B ECapo: 3rd fret\n[Verse 1]\nla\n")
+        self.assertEqual((song.tuning, song.capo), (None, 3))
+
     def test_standard_tuning_is_left_as_the_default(self):
         self.assertIsNone(parse_song("Tuning: Standard\n[Verse 1]\nla\n").tuning)
 

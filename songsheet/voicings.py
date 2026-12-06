@@ -82,6 +82,12 @@ def _low_open_mutes(fingering):
     return out
 
 
+def _close_variant(r):
+    """The shape has the right bass note and differs from the chord by exactly one note."""
+    return (not r["wrong_bass"] and not r["inversion"]
+            and len(r["missing"]) + len(r["extra"]) == 1)
+
+
 def choose_fingering(name, supplied, dictionary, tuning=STANDARD_TUNING):
     """Returns {chord, fingering, source, note, problem}.
     problem is true when something needs your attention, not just an FYI."""
@@ -111,6 +117,15 @@ def choose_fingering(name, supplied, dictionary, tuning=STANDARD_TUNING):
         if root_fixes and not preferred:
             return result(root_fixes[0], "yours, fixed",
                           f"Your chart has {supplied}; used {root_fixes[0]}, assuming the open strings aren't played.")
+        usual = preferred or find_voicing(chord, tuning)
+        if _close_variant(r) and usual:
+            # Right bass, one note short or one note added: a shape chosen on purpose, like G5 for G.
+            change = f"leaves out {r['missing'][0]}" if r["missing"] else f"adds {r['extra'][0]}"
+            kept = result(supplied, "yours, variant",
+                          f"{what.rstrip('.')}: it {change}. Kept it, and added {usual} "
+                          f"as a second shape in the chart.")
+            kept["suggested_alt"] = usual
+            return kept
         if preferred:
             return result(preferred, "dictionary", f"{what} Used {preferred} instead.", problem=True)
         generated = find_voicing(chord, tuning)

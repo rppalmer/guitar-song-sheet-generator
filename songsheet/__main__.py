@@ -9,10 +9,13 @@
 
 Options for both:
   --capo N                  capo fret, if the song text doesn't say
-  --tuning DADGAD           tuning, if the song text doesn't say
+  --tuning DADGAD           tuning, if the song text doesn't say. "half step down" works too;
+                            a guitar tuned down as a whole keeps the usual chord names.
   --fingering G=320003      use this fingering (repeatable); overrides the song's chart
   --alt Amadd9=x02410       also show this shape in the chord chart, next to the main one
                             (repeatable). The song still just says "Amadd9"; the player picks.
+  --no-alt G                when the song's own shape is a close variant (G5 for G), the tool
+                            keeps it and adds the usual shape beside it. This leaves that out.
 """
 
 import argparse
@@ -23,9 +26,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, parse_chord
+from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, describe_tuning, parse_chord, steps_down
 from songsheet.format import chord_order, collapse_repeats, fit, layout
-from songsheet.parse import parse_song
+from songsheet.parse import parse_song, read_tuning
 from songsheet.tab import resolve_tabs
 from songsheet.render import (
     FONT_SIZES, build_html, build_note, chart_rows, full_width_for, html_to_pdf, width_for,
@@ -67,12 +70,14 @@ def _prepare(args):
     if args.capo is not None:
         song.capo = args.capo
     if args.tuning:
-        song.tuning = None if args.tuning.lower().startswith("standard") else args.tuning
+        song.tuning = read_tuning(args.tuning)
+    # The tuning chords are checked against. A guitar tuned down as a whole (half step down)
+    # keeps the usual shape names, so its chords are checked as if in standard tuning.
     tuning = STANDARD_TUNING
     if song.tuning:
         try:
-            _parse_tuning(song.tuning)
-            tuning = song.tuning
+            if not steps_down(song.tuning):
+                tuning = song.tuning
         except ValueError:
             warnings.append(f"Couldn't read the tuning {song.tuning!r}; checked chords against standard tuning.")
 
@@ -92,6 +97,12 @@ def _prepare(args):
     dictionary = load_dictionary()
     order = chord_order(song.sections)
     choices = [choose_fingering(name, supplied.get(name), dictionary, tuning) for name in order]
+    no_alt = {parse_chord(name).name for name in args.no_alt or []}
+    for choice in choices:
+        # The usual shape goes next to a kept variant, unless --no-alt says otherwise.
+        usual = choice.get("suggested_alt")
+        if usual and choice["chord"] not in no_alt and usual not in alternatives.get(choice["chord"], []):
+            alternatives.setdefault(choice["chord"], []).insert(0, usual)
     for choice in choices:
         alts = alternatives.get(choice["chord"])
         if alts:
@@ -114,13 +125,13 @@ def _prepare(args):
     if song.capo:
         details.append(f"Capo {song.capo}")
     if song.tuning:
-        details.append(f"Tuning: {song.tuning}")
+        details.append(f"Tuning: {describe_tuning(song.tuning)}")
 
     merged = [b.label or "(no label)" for b in layout(song, width_for(FONT_SIZES[0])) if b.merged_repeats]
     report = {
         "song": f"{args.artist} – {args.title}",
         "capo": song.capo,
-        "tuning": song.tuning or "standard",
+        "tuning": describe_tuning(song.tuning) if song.tuning else "standard",
         "sections": sections,
         "repeated_lines_merged_in": merged,
         "chords": choices,
@@ -190,6 +201,8 @@ def main(argv=None):
         p.add_argument("--fingering", action="append", help="NAME=FRETS, e.g. G=320003")
         p.add_argument("--alt", action="append",
                        help="NAME=FRETS: a second shape to show in the chord chart, e.g. Amadd9=x02410")
+        p.add_argument("--no-alt", action="append",
+                       help="NAME: don't add the usual shape next to a kept variant, e.g. G")
         p.add_argument("--force", action="store_true", help="replace an existing song")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)

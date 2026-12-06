@@ -59,6 +59,23 @@ class ChooseFingering(unittest.TestCase):
         self.assertEqual((c["fingering"], c["problem"]), ("320003", True))
         self.assertIn("Em7", c["note"])
 
+    def test_a_close_variant_is_kept_and_the_usual_shape_suggested(self):
+        # 3x0033 has no B, so it is G5. Same root, one note short: a deliberate shape, not a mistake.
+        c = self.choose("G", "3x0033")
+        self.assertEqual((c["fingering"], c["source"], c["problem"]), ("3x0033", "yours, variant", False))
+        self.assertEqual(c["suggested_alt"], "320003")
+        self.assertIn("G5", c["note"])
+
+    def test_a_close_variant_of_a_slash_chord_is_kept(self):
+        # 2x0230 adds an open high E: Dadd9/F#. Right bass, one extra note.
+        c = self.choose("D/F#", "2x0230")
+        self.assertEqual((c["fingering"], c["source"], c["problem"]), ("2x0230", "yours, variant", False))
+        self.assertEqual(c["suggested_alt"], "200232")
+
+    def test_a_shape_with_the_wrong_bass_is_not_a_variant(self):
+        c = self.choose("G", "020030")
+        self.assertNotIn("suggested_alt", c)
+
     def test_no_fingering_given_uses_the_dictionary(self):
         c = self.choose("Am", None)
         self.assertEqual((c["fingering"], c["source"]), ("x02210", "dictionary"))

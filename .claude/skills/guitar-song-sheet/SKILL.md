@@ -25,6 +25,16 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 2. **Save the song text exactly as given** to a file in the scratchpad, such as `song.txt`. Copy it character for character. The spaces decide where each chord sits, so don't tidy them. Don't fix lyrics, typos or chords. If the user gave a file path, use that file instead.
 
+   **Then delete the website text and the author's notes.** Don't ask first; the user wants this every time. Pastes from chord websites start with page text: the song title line, views and saves, author, difficulty, speed, "Transpose", and remarks like "not exactly like the original". Delete all of it, and any author remarks inside the song, such as "best I can do for this bit".
+
+   Keep only what is needed to play the song:
+   - The tuning and capo lines, as written. The tool reads them, even when the website runs them together, like "Tuning: Eb Ab Db Gb Bb EbCapo: No capo".
+   - Chord shape lists, like "G: 3x0033". Delete the heading over them, like "Chord shapes:".
+   - Section labels, lyrics, chords and tab.
+   - A playing instruction that isn't already in the tuning, capo or chords. Examples are "let ring" or "palm mute the verse".
+
+   If an author's note names a part that has no label, like "Intro arpeggios" above a tab, replace the note with the label, like **[Intro]**. Tell the user in one line what you removed.
+
 3. **Check it:**
    ```
    python3 -m songsheet check SONG.txt --artist "ARTIST" --title "TITLE"
@@ -35,6 +45,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    - `problem: true` on a chord: say what their fingering really plays and what the tool used instead. Ask if that's right.
    - `source: "yours, fixed"`: mention it in one line, such as "I assumed you don't play the open low strings on C and D."
    - `source: "generated"`: say the shape was found by search and give it.
+   - `source: "yours, variant"`: the song's shape has the right bass note but is one note off the chord, like G as 3x0033 (G5, no B). The tool keeps it and adds the usual shape beside it in the chord chart. Say this in one line per chord. Then the user can say whether they want both shapes, only theirs (`--no-alt G`), or only the usual one (`--fingering G=320003`).
    - `warnings`: pass each one on in plain words.
    - `sections`: check the order makes sense. If you see "(no label)", ask what that part is.
    - `tabs`: say in one line what happened to each tab. "Replaced with chord names" means every note was part of a strummed chord, so the sheet shows the names instead. "Kept (picked notes)" means some strings are picked on their own, so the tab stays. A `repeat` above 1 means it prints once with a count, like "(x2)".
@@ -46,8 +57,9 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    - `--alt Amadd9=x02410` (a second shape for the chord chart; see "Second shapes" below)
    - `--capo 2`
    - `--tuning DADGAD`
+   - `--no-alt G` (keep a variant shape without adding the usual one beside it)
 
-   Only edit the saved song text to fix its structure, such as adding a missing section label, and only with the user's OK.
+   Apart from removing website and author text in step 2, only edit the saved song text to fix its structure, such as adding a missing section label, and only with the user's OK.
 
 6. **Make it:**
    ```
@@ -70,6 +82,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 - **Never change lyrics or chords on the sheet without saying so.** Suggestions go in your message, not on the sheet.
 - **Don't invent a capo or a tuning.** Standard tuning is assumed unless the song or the user says otherwise.
+- **Tuned-down songs keep their chord names.** In a song played half a step or a whole step down, write the chords as the shapes you finger, as if in standard tuning. This is how songs are usually written. Don't change the chord names to match the lower pitch. The tool does this on its own when every string is tuned down the same amount. It checks the shapes as standard chords and prints the tuning on the sheet, like "Tuning: half step down (Eb Ab Db Gb Bb Eb)". Drop D and DADGAD change the shapes, so for those the tool checks chords against the real tuning.
 - **Don't look the song up online** unless the user asks.
 - **Don't do chord math from memory.** Use the checker:
   ```

@@ -15,7 +15,7 @@ It records what was written. It does not judge timing or fix chords; later steps
 import re
 from dataclasses import dataclass, field
 
-from songsheet.chords import parse_chord, _parse_tuning
+from songsheet.chords import parse_chord, _parse_tuning, tuning_down
 from songsheet.tab import read_tab
 
 
@@ -139,12 +139,22 @@ _CHART_HEADER = re.compile(r"^\s*chords?\s*:?\s*$", re.I)
 _ONE_LINE_DEF = re.compile(r"^\s*(\S+?)\s*(?::|=|\s)\s*([xX\d]{6}|[xX\d]{1,2}(?:[-\s][xX\d]{1,2}){5})\s*$")
 
 
-def _tuning(value):
-    low = value.lower()
+_WORDS_DOWN = [
+    (re.compile(r"^(half|1/2|½)[\s-]*step[\s-]*down|^(eb|e\s*flat|e♭)\s+standard"), 1),
+    (re.compile(r"^(whole|full|1)[\s-]*step[\s-]*down|^d\s+standard"), 2),
+]
+
+
+def read_tuning(value):
+    """A tuning as written in a song or on the command line. None means standard."""
+    low = value.lower().strip()
     if low.startswith("standard") or low.replace(" ", "") == "eadgbe":
         return None
     if low in _NAMED_TUNINGS:
         return _NAMED_TUNINGS[low]
+    for pattern, drop in _WORDS_DOWN:
+        if pattern.match(low):
+            return tuning_down(drop)
     try:
         _parse_tuning(value)
         return re.sub(r"\s+", "", value)
@@ -199,7 +209,12 @@ def _take_song_details(lines, song):
             song.capo = int(m.group(1))
             keep[i] = False
         elif m := _TUNING.match(line):
-            song.tuning = _tuning(m.group(1))
+            # Websites run the capo onto the tuning line: "Tuning: Eb Ab Db Gb Bb EbCapo: No capo"
+            tuning, *rest = re.split(r"(?i)capo", m.group(1), maxsplit=1)
+            capo = rest[0] if rest else ""
+            song.tuning = read_tuning(tuning)
+            if fret := re.search(r"\d+", capo):
+                song.capo = int(fret.group())
             keep[i] = False
         elif (m := _ONE_LINE_DEF.match(line)) and _chord_name(m.group(1)):
             frets = re.findall(r"\d+|[xX]", m.group(2)) if re.search(r"[-\s]", m.group(2)) else list(m.group(2))

@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 
 import unittest
 
-from songsheet.chords import check, identify, parse_chord, sounding_notes
+from songsheet.chords import check, describe_tuning, identify, parse_chord, sounding_notes, steps_down
 
 
 class SoundingNotes(unittest.TestCase):
@@ -21,6 +21,16 @@ class SoundingNotes(unittest.TestCase):
 
     def test_alternate_tuning(self):
         self.assertEqual(sounding_notes("000000", tuning="DADGAD"), ["D", "A", "D", "G", "A", "D"])
+
+    def test_steps_down_spots_a_whole_guitar_tuned_down(self):
+        self.assertEqual(steps_down("Eb Ab Db Gb Bb Eb"), 1)
+        self.assertEqual(steps_down("DGCFAD"), 2)
+        self.assertIsNone(steps_down("DADGBE"))   # drop D changes one string: shapes differ
+        self.assertIsNone(steps_down("EADGBE"))
+
+    def test_describe_tuning(self):
+        self.assertEqual(describe_tuning("EbAbDbGbBbEb"), "half step down (Eb Ab Db Gb Bb Eb)")
+        self.assertEqual(describe_tuning("DADGAD"), "DADGAD")
 
     def test_wrong_number_of_strings_is_an_error(self):
         with self.assertRaises(ValueError):

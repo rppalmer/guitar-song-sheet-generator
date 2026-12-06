@@ -95,6 +95,38 @@ def _parse_tuning(tuning):
     return [_note_number(n[0], n[1:]) for n in notes]
 
 
+FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+_HOW_FAR_DOWN = {1: "half step down", 2: "whole step down", 3: "1½ steps down", 4: "2 steps down"}
+
+
+def steps_down(tuning):
+    """Half steps the whole guitar is tuned below standard, or None.
+    When every string drops by the same amount, chord shapes keep their usual names,
+    so songs are written as if in standard tuning. Drop D or DADGAD don't count."""
+    standard = _parse_tuning(STANDARD_TUNING)
+    drops = {(s - t) % 12 for s, t in zip(standard, _parse_tuning(tuning))}
+    if len(drops) == 1 and (drop := drops.pop()) in _HOW_FAR_DOWN:
+        return drop
+    return None
+
+
+def tuning_down(drop):
+    """The six-note tuning for the whole guitar tuned `drop` half steps down, like "EbAbDbGbBbEb"."""
+    return "".join(FLAT_NAMES[(n - drop) % 12] for n in _parse_tuning(STANDARD_TUNING))
+
+
+def describe_tuning(tuning):
+    """How to print a tuning on the sheet."""
+    try:
+        drop = steps_down(tuning)
+    except ValueError:
+        return tuning
+    if drop:
+        notes = " ".join(FLAT_NAMES[n] for n in _parse_tuning(tuning))
+        return f"{_HOW_FAR_DOWN[drop]} ({notes})"
+    return tuning
+
+
 def _parse_fingering(fingering):
     text = fingering.strip()
     tokens = re.split(r"[-,\s]+", text) if re.search(r"[-,\s]", text) else list(text)
