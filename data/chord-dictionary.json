@@ -2,6 +2,7 @@
   "about": "Preferred fingerings, low E string first. x = not played. Every entry is checked by the tests. Edit freely: your own shapes go here.",
   "chords": {
     "C": "x32010",
+    "C/E": "032010",
     "D": "xx0232",
     "E": "022100",
     "F": "xx3211",
