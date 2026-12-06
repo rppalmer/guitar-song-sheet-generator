@@ -178,6 +178,12 @@ class RepeatedLines(unittest.TestCase):
         self.assertFalse(any("(x3)" in t for t in texts))
         self.assertTrue(block.merged_repeats)
 
+    def test_a_line_that_only_wraps_because_of_its_count_gets_a_plain_count(self):
+        song = parse_song("[Bridge]\n" + "Bb        G\nRain on the roof and a fire in the stove\n" * 2)
+        block = layout(song, 44, merge_long_repeats=True)[0]
+        texts = [v for k, v in block.rows if k == "text"]
+        self.assertEqual(texts, ["Rain on the roof and a fire in the stove", "  (x2)"])
+
     def test_count_names_how_many_lines_it_covers(self):
         block = layout(parse_song(self.LONG), 20, merge_long_repeats=True)[0]
         texts = [v for k, v in block.rows if k == "text"]

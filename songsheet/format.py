@@ -228,8 +228,9 @@ def layout(song, width, merge_long_repeats=False):
                     rows = _line_rows(lines, 1, width)
                     if merge_long_repeats:
                         n = _text_rows(rows)
-                        covers = "both lines" if n == 2 else f"all {n} lines"
-                        rows.append(("text", " " * CONTINUATION_INDENT + f"({covers} x{count})"))
+                        # n is 1 when only the count made the line wrap: the line fits on its own.
+                        covers = "" if n == 1 else "both lines " if n == 2 else f"all {n} lines "
+                        rows.append(("text", " " * CONTINUATION_INDENT + f"({covers}x{count})"))
                     else:
                         rows *= count
                         count = 1
