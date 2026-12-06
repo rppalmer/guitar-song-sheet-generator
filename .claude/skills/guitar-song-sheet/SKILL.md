@@ -55,6 +55,13 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 7. **Look at the PDF before saying it's done.** Read the PDF file and check that chords sit over words and nothing looks broken. Then tell the user where the files are, and whether the song fit on one page.
 
+8. **If it doesn't fit on one page, look for more space to save and suggest it.** The tool already merges exact repeats. Look for what it can't decide on its own, and offer specific changes with the lines they'd save:
+   - A section that matches an earlier one except for a few extra lines, like a Chorus 2 that is the Chorus plus an ending. Offer to print **[Chorus]** and then only the extra lines under their own label, like **[Chorus 2 ending]**.
+   - Lines that are nearly identical, where only a word or a chord differs.
+   - Long chord-only parts, like an outro, that could be written as a shorter pattern with a count.
+
+   Make these changes in the saved song text only after the user agrees, then run `make` again with `--force`.
+
 ## Rules
 
 - **Never change lyrics or chords on the sheet without saying so.** Suggestions go in your message, not on the sheet.
@@ -75,6 +82,7 @@ The tool does this; you don't need to.
 - A chord past the end of the words goes right after the last word. The user reads these as a change into the next line.
 - Long lines wrap at word breaks, and each chord stays over its word. The note and the PDF wrap the same way.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing differences don't count. If copies disagree, the first copy wins.
+- Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.
 
 ## Maintenance

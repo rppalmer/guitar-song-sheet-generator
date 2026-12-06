@@ -15,6 +15,7 @@ class Block:
     label: str | None
     rows: list = field(default_factory=list)
     reference: bool = False  # true when this is just "[Chorus]" pointing back to the full copy
+    merged_repeats: bool = False  # true when back-to-back repeated lines were printed once with (xN)
 
 
 # ---------- placing chords over words ----------
@@ -113,6 +114,43 @@ def _chord_only_rows(chords, width, repeat_mark=""):
     return rows
 
 
+# ---------- back-to-back repeated lines ----------
+
+MAX_CHORD_GROUP = 4
+
+
+def _line_key(line):
+    """Lines are the same if they have the same chords and words. Spacing doesn't count."""
+    return (line.kind, tuple(n for _, n in line.chords),
+            tuple((line.lyric or "").lower().split()), line.repeat_mark)
+
+
+def consolidate_lines(lines):
+    """Find lines repeated back to back. Returns (lines, count) pairs in order.
+
+    - A chord-only line, or a group of up to four chord-only lines, can repeat as a unit.
+    - A line with lyrics repeats only on its own. A "(x2)" after a group of lyric lines
+      could be read as repeating just the last line, so those are left as written.
+    When two ways of grouping cover the same lines, the smaller group wins (C C C C is "C (x4)").
+    """
+    out, i = [], 0
+    while i < len(lines):
+        best_size, best_count = 1, 1
+        for size in range(1, MAX_CHORD_GROUP + 1):
+            group = lines[i:i + size]
+            if len(group) < size or (size > 1 and any(l.kind != "chords" for l in group)):
+                break
+            keys = [_line_key(l) for l in group]
+            count = 1
+            while [_line_key(l) for l in lines[i + count * size:i + (count + 1) * size]] == keys:
+                count += 1
+            if count > 1 and size * count > best_size * best_count:
+                best_size, best_count = size, count
+        out.append((lines[i:i + best_size], best_count))
+        i += best_size * best_count
+    return out
+
+
 # ---------- repeated sections ----------
 
 def _section_key(section):
@@ -169,18 +207,38 @@ def layout(song, width):
         if section.label is not None:
             block.rows.append(("label", _label_text(section)))
         if not is_reference:
-            for line in section.lines:
-                if line.kind == "pair":
-                    placed, lyric = place_chords(line.chords, line.lyric)
-                    for chords, text in wrap_pair(placed, lyric, width):
-                        if chords:
-                            block.rows.append(("chords", chords))
-                        block.rows.append(("text", text))
-                elif line.kind == "chords":
-                    for row in _chord_only_rows(line.chords, width, line.repeat_mark):
-                        block.rows.append(("chords", row))
-                else:
-                    for text in wrap_text(line.lyric, width):
-                        block.rows.append(("text", text))
+            for lines, count in consolidate_lines(section.lines):
+                if count > 1:
+                    block.merged_repeats = True
+                block.rows += _line_rows(lines, count, width)
         blocks.append(block)
     return blocks
+
+
+def _line_rows(lines, count, width):
+    """Rows for one line, or for a repeated group printed once with "(xN)"."""
+    mark = f"(x{count})" if count > 1 else ""
+    first = lines[0]
+    if first.kind == "chords":
+        # One or more chord-only lines. A group goes on one line with bars between: E D A | E (x2)
+        names = []
+        for n, line in enumerate(lines):
+            if n:
+                names.append((0, "|"))
+            names += line.chords
+            if line.repeat_mark:
+                names.append((0, line.repeat_mark))
+        return [("chords", row) for row in _chord_only_rows(names, width, mark)]
+    rows = []
+    if first.kind == "pair":
+        placed, lyric = place_chords(first.chords, first.lyric)
+        if mark:
+            lyric += " " + mark
+        for chords, text in wrap_pair(placed, lyric, width):
+            if chords:
+                rows.append(("chords", chords))
+            rows.append(("text", text))
+    else:
+        text = first.lyric.strip() + (" " + mark if mark else "")
+        rows += [("text", t) for t in wrap_text(text, width)]
+    return rows

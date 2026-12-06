@@ -95,11 +95,13 @@ def _prepare(args):
     if song.tuning:
         details.append(f"Tuning: {song.tuning}")
 
+    merged = [b.label or "(no label)" for b in layout(song, width_for(FONT_SIZES[0])) if b.merged_repeats]
     report = {
         "song": f"{args.artist} – {args.title}",
         "capo": song.capo,
         "tuning": song.tuning or "standard",
         "sections": sections,
+        "repeated_lines_merged_in": merged,
         "chords": choices,
         "warnings": warnings,
     }

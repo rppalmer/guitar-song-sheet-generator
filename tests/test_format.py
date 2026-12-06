@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 import unittest
 
 from songsheet.format import (
-    chord_order, collapse_repeats, layout, place_chords, wrap_pair, wrap_text,
+    chord_order, collapse_repeats, consolidate_lines, layout, place_chords, wrap_pair, wrap_text,
 )
 from songsheet.parse import parse_song
 
@@ -97,6 +97,49 @@ class Repeats(unittest.TestCase):
     def test_chord_order_is_first_appearance(self):
         song = parse_song("[Intro]\nEm C D\n\n[Chorus]\nC  G  Em7\nla la la\n")
         self.assertEqual(chord_order(song.sections), ["Em", "C", "D", "G", "Em7"])
+
+
+def kinds_and_counts(groups):
+    return [(len(lines), count) for lines, count in groups]
+
+
+class RepeatedLines(unittest.TestCase):
+    def lines(self, text):
+        return parse_song("[X]\n" + text).sections[0].lines
+
+    def test_a_repeated_pair_of_chord_lines_becomes_one_group(self):
+        groups = consolidate_lines(self.lines("E D A C E\nE\nE D A C E\nE\n"))
+        self.assertEqual(kinds_and_counts(groups), [(2, 2)])
+
+    def test_the_same_chord_line_three_times(self):
+        self.assertEqual(kinds_and_counts(consolidate_lines(self.lines("C A G\nC A G\nC A G\n"))), [(1, 3)])
+
+    def test_lines_that_do_not_repeat_right_away_are_left_alone(self):
+        self.assertEqual(kinds_and_counts(consolidate_lines(self.lines("E\nD\nE\n"))), [(1, 1)] * 3)
+
+    def test_a_repeated_lyric_line_counts_even_with_different_spacing(self):
+        text = "C        A\nall the way home tonight\nC          A\n  all the way home tonight\n"
+        self.assertEqual(kinds_and_counts(consolidate_lines(self.lines(text))), [(1, 2)])
+
+    def test_groups_of_lyric_lines_are_not_merged(self):
+        text = "C\nline one\nG\nline two\nC\nline one\nG\nline two\n"
+        self.assertEqual(kinds_and_counts(consolidate_lines(self.lines(text))), [(1, 1)] * 4)
+
+    def test_chord_line_group_prints_on_one_line_with_a_bar_and_count(self):
+        blocks = layout(parse_song("[Intro]\nE D A C E\nE\nE D A C E\nE\n"), 40)
+        self.assertEqual(blocks[0].rows, [
+            ("label", "[Intro]"),
+            ("chords", [(0, "E"), (3, "D"), (6, "A"), (9, "C"), (12, "E"), (15, "|"), (18, "E"), (21, "(x2)")]),
+        ])
+
+    def test_repeated_lyric_line_prints_once_with_count(self):
+        text = "[Bridge]\nC        A\nall the way home\nC        A\nall the way home\nC        A\nall the way home\n"
+        rows = layout(parse_song(text), 40)[0].rows
+        self.assertEqual(rows[1:], [("chords", [(0, "C"), (8, "A")]), ("text", "all the way home (x3)")])
+
+    def test_blocks_say_whether_lines_were_merged(self):
+        blocks = layout(parse_song("[Intro]\nE\nE\n\n[Verse]\nla\n"), 40)
+        self.assertEqual([b.merged_repeats for b in blocks], [True, False])
 
 
 class Layout(unittest.TestCase):
