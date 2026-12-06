@@ -160,12 +160,12 @@ def consolidate_lines(lines):
 def _section_key(section):
     """Two sections are the same if they have the same words and the same chords in the same order.
     Spacing and punctuation do not count: hand-made sheets often space the same chorus
-    differently, and websites add or drop commas between copies. The first copy is printed."""
+    differently, and websites add or drop commas and apostrophes (it's, its) between copies. The first copy is printed."""
     words, chords, tabs = [], [], []
     for line in section.lines:
         chords += [n for _, n in line.chords]
         if line.lyric:
-            words += [w for w in (re.sub(r"[^\w']", "", w) for w in line.lyric.lower().split()) if w]
+            words += [w for w in (re.sub(r"[^\w]", "", w) for w in line.lyric.lower().split()) if w]
         tabs += [body for _, body in line.tab]
     return tuple(words), tuple(chords), tuple(tabs)
 
@@ -194,6 +194,7 @@ def chord_order(sections):
     for s in sections:
         for line in s.lines:
             for _, name in line.chords:
+                name = name.rstrip("*")  # "G*" (strum once) is played as G
                 if name not in order:
                     order.append(name)
     return order

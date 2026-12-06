@@ -82,11 +82,30 @@ def chords_on_line(line):
         token = m.group()
         if _IGNORABLE.match(token):
             continue
-        name = _chord_name(token)
+        found = _chord_run(token, m.start())
+        if found is None:
+            return None
+        chords += found
+    return chords or None
+
+
+def _marked_chord(token):
+    """A chord name, keeping a trailing "*" that websites use for "strum once": G* stays G*."""
+    star = token.endswith("*") and len(token) > 1
+    name = _chord_name(token[:-1] if star else token)
+    return name and name + ("*" if star else "")
+
+
+def _chord_run(token, column):
+    """One chord, or chords joined by dashes like "G-D-G*", each at its own column."""
+    found = []
+    for piece in token.split("-") if "-" in token.strip("-") else [token]:
+        name = _marked_chord(piece)
         if name is None:
             return None
-        chords.append((m.start(), name))
-    return chords or None
+        found.append((column, name))
+        column += len(piece) + 1
+    return found
 
 
 def repeat_mark_on_line(line):

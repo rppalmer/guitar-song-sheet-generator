@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 import unittest
 from pathlib import Path
 
-from songsheet.parse import parse_song, split_onenote_columns, looks_like_onenote_columns
+from songsheet.parse import chords_on_line, parse_song, split_onenote_columns, looks_like_onenote_columns
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -73,6 +73,17 @@ class Sections(unittest.TestCase):
     def test_lines_before_any_label_go_in_an_unlabeled_section(self):
         song = parse_song("Em C\nHello there\n\n[Chorus]\nla\n")
         self.assertEqual(labels(song), [None, "Chorus"])
+
+
+class MarkedChords(unittest.TestCase):
+    def test_strum_once_star_is_a_chord_and_keeps_its_mark(self):
+        self.assertEqual(chords_on_line("    D*        G*"), [(4, "D*"), (14, "G*")])
+
+    def test_dashed_run_is_several_chords_in_place(self):
+        self.assertEqual(chords_on_line("C G-D-G*"), [(0, "C"), (2, "G"), (4, "D"), (6, "G*")])
+
+    def test_a_dashed_word_is_still_a_lyric(self):
+        self.assertIsNone(chords_on_line("A well-known song"))
 
 
 class SongDetails(unittest.TestCase):

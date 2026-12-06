@@ -89,7 +89,12 @@ class Repeats(unittest.TestCase):
     def test_punctuation_differences_still_collapse(self):
         # The user wants the chorus condensed even when a copy has extra commas.
         song = parse_song("[Chorus]\nC    D\nI do not wish you, to understand.\n\n"
-                          "[Chorus]\nC    D\nI do not wish you to understand\n")
+                          "[Chorus]\nC    D\nI do not wish you to understand\n\n"
+                          "[Chorus]\nC    D\nI do not wish you, to understand’\n")
+        self.assertEqual([ref for _, ref in collapse_repeats(song.sections)], [False, True, True])
+
+    def test_apostrophes_do_not_count(self):
+        song = parse_song("[Chorus]\nG\nSo it's left, right\n\n[Chorus]\nG\nSo its left right\n")
         self.assertEqual([ref for _, ref in collapse_repeats(song.sections)], [False, True])
 
     def test_same_label_with_different_words_is_kept_in_full(self):
@@ -99,6 +104,10 @@ class Repeats(unittest.TestCase):
     def test_empty_label_is_a_reference(self):
         song = parse_song("[Chorus]\nla\n\n[Chorus]\n")
         self.assertEqual([ref for _, ref in collapse_repeats(song.sections)], [False, True])
+
+    def test_chord_chart_lists_a_starred_chord_once_by_its_plain_name(self):
+        song = parse_song("[Verse]\nG     C\nla la\n\n[Bridge]\nG*    C*\nla la\n")
+        self.assertEqual(chord_order(song.sections), ["G", "C"])
 
     def test_chord_order_is_first_appearance(self):
         song = parse_song("[Intro]\nEm C D\n\n[Chorus]\nC  G  Em7\nla la la\n")
