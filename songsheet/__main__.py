@@ -11,6 +11,8 @@ Options for both:
   --capo N                  capo fret, if the song text doesn't say
   --tuning DADGAD           tuning, if the song text doesn't say
   --fingering G=320003      use this fingering (repeatable); overrides the song's chart
+  --alt Amadd9=x02410       also show this shape in the chord chart, next to the main one
+                            (repeatable). The song still just says "Amadd9"; the player picks.
 """
 
 import argparse
@@ -21,9 +23,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from songsheet.chords import STANDARD_TUNING, _parse_tuning, parse_chord
+from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, parse_chord
 from songsheet.format import chord_order, collapse_repeats, layout
 from songsheet.parse import parse_song
+from songsheet.tab import resolve_tabs
 from songsheet.render import (
     FONT_SIZES, build_html, build_note, chart_rows, full_width_for, html_to_pdf, width_for,
 )
@@ -73,15 +76,33 @@ def _prepare(args):
         except ValueError:
             warnings.append(f"Couldn't read the tuning {song.tuning!r}; checked chords against standard tuning.")
 
+    tabs = resolve_tabs(song, tuning)
+
     overrides = {}
     for item in args.fingering or []:
         name, _, frets = item.partition("=")
         overrides[parse_chord(name).name] = frets.strip()
     supplied = {**song.fingerings, **overrides}
 
+    alternatives = {}
+    for item in args.alt or []:
+        name, _, frets = item.partition("=")
+        alternatives.setdefault(parse_chord(name).name, []).append(frets.strip())
+
     dictionary = load_dictionary()
     order = chord_order(song.sections)
     choices = [choose_fingering(name, supplied.get(name), dictionary, tuning) for name in order]
+    for choice in choices:
+        alts = alternatives.get(choice["chord"])
+        if alts:
+            choice["alternatives"] = [
+                {"fingering": f, "ok": (r := check(choice["chord"], f, tuning))["ok"],
+                 "notes": r["notes"], "missing": r["missing"], "extra": r["extra"]}
+                for f in alts
+            ]
+    unused_alts = [n for n in alternatives if n not in order]
+    if unused_alts:
+        warnings.append(f"--alt was given for chords the song never uses: {', '.join(unused_alts)}.")
     unused = [n for n in song.fingerings if n not in order]
     if unused:
         warnings.append(f"The chord chart lists chords the song never uses: {', '.join(unused)}.")
@@ -103,13 +124,15 @@ def _prepare(args):
         "sections": sections,
         "repeated_lines_merged_in": merged,
         "chords": choices,
+        "tabs": tabs,
         "warnings": warnings,
     }
-    return song, order, {c["chord"]: c["fingering"] for c in choices}, " · ".join(details), tuning, report
+    fingerings = {c["chord"]: c["fingering"] for c in choices}
+    return song, order, fingerings, alternatives, " · ".join(details), tuning, report
 
 
 def cmd_make(args):
-    song, order, fingerings, details, tuning, report = _prepare(args)
+    song, order, fingerings, alternatives, details, tuning, report = _prepare(args)
     out_root = Path(args.out or json.loads(CONFIG.read_text())["output_folder"]).expanduser()
     name = _safe_filename(f"{args.artist} - {args.title}")
     folder = out_root / name
@@ -124,7 +147,7 @@ def cmd_make(args):
         for font_pt in FONT_SIZES:
             width = width_for(font_pt)
             blocks = layout(song, width)
-            chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning)
+            chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
             pages = html_to_pdf(build_html(heading, details, chart, blocks, font_pt), tmp_pdf)
             if pages == 1:
                 break
@@ -158,6 +181,8 @@ def main(argv=None):
         p.add_argument("--capo", type=int)
         p.add_argument("--tuning")
         p.add_argument("--fingering", action="append", help="NAME=FRETS, e.g. G=320003")
+        p.add_argument("--alt", action="append",
+                       help="NAME=FRETS: a second shape to show in the chord chart, e.g. Amadd9=x02410")
         p.add_argument("--force", action="store_true", help="replace an existing song")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)

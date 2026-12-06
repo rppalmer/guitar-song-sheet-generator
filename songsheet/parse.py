@@ -7,6 +7,7 @@ What it understands:
 - Capo and tuning lines.
 - Chord charts at the top, in the vertical "e: 0 2 0" or "e|--0--" style, or one per line ("G: 320003").
 - OneNote's two-column paste, where each line is "left column<TAB>right column".
+- Guitar tab ("e|---0---|"), kept as one tab line. songsheet.tab decides what to do with it.
 
 It records what was written. It does not judge timing or fix chords; later steps do that.
 """
@@ -15,14 +16,16 @@ import re
 from dataclasses import dataclass, field
 
 from songsheet.chords import parse_chord, _parse_tuning
+from songsheet.tab import read_tab
 
 
 @dataclass
 class Line:
-    kind: str                                   # "pair", "chords" or "lyric"
+    kind: str                                   # "pair", "chords", "lyric" or "tab"
     chords: list = field(default_factory=list)  # (column, chord name) pairs
     lyric: str | None = None
-    repeat_mark: str = ""                       # like "(x2)" at the end of a chord line
+    repeat_mark: str = ""                       # like "(x2)" at the end of a chord line or tab
+    tab: list = field(default_factory=list)     # (string name, row) pairs, top string first
 
 
 @dataclass
@@ -127,7 +130,7 @@ def _label(line):
 # ---------- song details: capo, tuning, chord charts ----------
 
 _CAPO = re.compile(r"^\s*capo\b\D*?(\d+)", re.I)
-_NO_CAPO = re.compile(r"^\s*(no\s+capo|capo\s*[:\-]?\s*(none|no|off))\s*$", re.I)
+_NO_CAPO = re.compile(r"^\s*(no\s+capo|capo\s*[:\-]?\s*(none|no|off|no\s+capo))\s*$", re.I)
 _TUNING = re.compile(r"^\s*tuning\s*[:\-]?\s*(.+?)\s*$", re.I)
 _NAMED_TUNINGS = {"drop d": "DADGBE", "dadgad": "DADGAD"}
 
@@ -173,13 +176,17 @@ def _read_chart(lines, i):
 
 
 def _take_song_details(lines, song):
-    """Pull out capo, tuning and chord charts. Return the lines that are left."""
+    """Pull out capo, tuning and chord charts. Return the lines that are left.
+    Inside a section, one chord over a tab is a strum in the song, not a chord chart."""
     keep = [True] * len(lines)
+    in_section = False
     for i, line in enumerate(lines):
         if not keep[i]:
             continue
+        if _label(line):
+            in_section = True
         chart = _read_chart(lines, i)
-        if chart:
+        if chart and (len(chart) > 1 or not in_section):
             song.fingerings.update(chart)
             for k in range(i, i + 7):
                 keep[k] = False
@@ -225,10 +232,15 @@ def parse_song(text):
         if current is None:
             current = Section(None)
             song.sections.append(current)
+        tab = read_tab(lines, i - 1)
+        if tab:
+            current.lines.append(Line("tab", tab=tab[0]))
+            i = tab[1]
+            continue
         chords = chords_on_line(line)
         if chords:
             nxt = lines[i] if i < len(lines) else ""
-            if nxt.strip() and not chords_on_line(nxt) and not _label(nxt):
+            if nxt.strip() and not chords_on_line(nxt) and not _label(nxt) and not read_tab(lines, i):
                 current.lines.append(Line("pair", chords, nxt))
                 i += 1
             else:

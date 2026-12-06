@@ -35,6 +35,14 @@ class Chart(unittest.TestCase):
             if kind == "text":
                 self.assertLessEqual(len(value), 40)
 
+    def test_a_second_shape_sits_next_to_the_first_under_the_same_name(self):
+        rows = chart_rows(["Amadd9", "F"], {"Amadd9": "x07500", "F": "xx3211"}, 80,
+                          alternatives={"Amadd9": ["x02410"]})
+        names = rows[0][1]
+        self.assertEqual([n for _, n in names], ["Amadd9", "Amadd9", "F"])
+        d_string = rows[4][1]
+        self.assertEqual([d_string[c] for c, _ in names], ["7", "2", "3"])
+
 
 class Rows(unittest.TestCase):
     def test_text_keeps_chord_columns(self):
@@ -47,6 +55,36 @@ class Rows(unittest.TestCase):
 
     def test_column_width_at_the_size_tested_by_hand(self):
         self.assertEqual(width_for(10.5), 40)
+
+
+class Check(unittest.TestCase):
+    def run_check(self, text, *args):
+        with tempfile.TemporaryDirectory() as tmp:
+            song = Path(tmp) / "song.txt"
+            song.write_text(text)
+            out = subprocess.run([sys.executable, "-m", "songsheet", "check", str(song),
+                                  "--artist", "A", "--title", "B", *args],
+                                 cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_alt_shape_is_checked_and_reported_with_its_chord(self):
+        report = self.run_check("[Intro]\nAmadd9 F\n", "--fingering", "Amadd9=x07500",
+                                "--alt", "Amadd9=x02410", "--alt", "F=133211")
+        amadd9 = next(c for c in report["chords"] if c["chord"] == "Amadd9")
+        self.assertEqual(amadd9["fingering"], "x07500")
+        self.assertEqual([(a["fingering"], a["ok"]) for a in amadd9["alternatives"]], [("x02410", True)])
+
+    def test_alt_shape_that_plays_the_wrong_notes_is_flagged(self):
+        report = self.run_check("[Intro]\nC\n", "--alt", "C=320003")
+        self.assertFalse(report["chords"][0]["alternatives"][0]["ok"])
+
+    def test_report_says_what_happened_to_each_tab(self):
+        text = "[Intro]\ne|--0--|\nB|--1--|\nG|--2--|\nD|--2--|\nA|--0--|\nE|-----|\n"
+        report = self.run_check(text)
+        self.assertEqual(report["tabs"], [{"section": "Intro", "result": "replaced with chord names",
+                                           "chords": ["Am"]}])
+        self.assertEqual([c["chord"] for c in report["chords"]], ["Am"])
 
 
 @unittest.skipUnless(find_browser(), "needs Microsoft Edge or Google Chrome")

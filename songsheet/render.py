@@ -44,15 +44,16 @@ def _string_labels(tuning):
     return [NOTE_NAMES[n] for n in reversed(_parse_tuning(tuning))]
 
 
-def chart_rows(order, fingerings, width, tuning=STANDARD_TUNING):
+def chart_rows(order, fingerings, width, tuning=STANDARD_TUNING, alternatives=None):
     """The chord chart: names across the top, six strings below, high e on top.
+    A chord with a second shape (alternatives) shows both, side by side under the same name.
     Starts a second chart underneath if the chords don't fit across."""
     labels = _string_labels(tuning)
     cells = []
     for name in order:
-        fingering = fingerings.get(name)
-        frets = ["?"] * 6 if not fingering else ["x" if f is None else str(f) for f in _parse_fingering(fingering)]
-        cells.append((name, frets, max([len(name), 2] + [len(f) for f in frets]) + 3))
+        for fingering in [fingerings.get(name)] + list((alternatives or {}).get(name, [])):
+            frets = ["?"] * 6 if not fingering else ["x" if f is None else str(f) for f in _parse_fingering(fingering)]
+            cells.append((name, frets, max([len(name), 2] + [len(f) for f in frets]) + 3))
 
     groups, group, used = [], [], 3
     for cell in cells:

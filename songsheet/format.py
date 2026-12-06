@@ -7,6 +7,8 @@ The renderer turns them into the plain-text note and the bold two-column PDF.
 
 from dataclasses import dataclass, field
 
+from songsheet.tab import wrap_tab
+
 CONTINUATION_INDENT = 2
 
 
@@ -122,7 +124,8 @@ MAX_CHORD_GROUP = 4
 def _line_key(line):
     """Lines are the same if they have the same chords and words. Spacing doesn't count."""
     return (line.kind, tuple(n for _, n in line.chords),
-            tuple((line.lyric or "").lower().split()), line.repeat_mark)
+            tuple((line.lyric or "").lower().split()), line.repeat_mark,
+            tuple(body for _, body in line.tab))
 
 
 def consolidate_lines(lines):
@@ -156,12 +159,13 @@ def consolidate_lines(lines):
 def _section_key(section):
     """Two sections are the same if they have the same words and the same chords in the same order.
     Spacing does not count: hand-made sheets often space the same chorus differently."""
-    words, chords = [], []
+    words, chords, tabs = [], [], []
     for line in section.lines:
         chords += [n for _, n in line.chords]
         if line.lyric:
             words += line.lyric.lower().split()
-    return tuple(words), tuple(chords)
+        tabs += [body for _, body in line.tab]
+    return tuple(words), tuple(chords), tuple(tabs)
 
 
 def collapse_repeats(sections):
@@ -219,6 +223,10 @@ def _line_rows(lines, count, width):
     """Rows for one line, or for a repeated group printed once with "(xN)"."""
     mark = f"(x{count})" if count > 1 else ""
     first = lines[0]
+    if first.kind == "tab":
+        inner = int(first.repeat_mark[2:-1]) if first.repeat_mark else 1
+        total = inner * count
+        return [("text", row) for row in wrap_tab(first.tab, width, f"(x{total})" if total > 1 else "")]
     if first.kind == "chords":
         # One or more chord-only lines. A group goes on one line with bars between: E D A | E (x2)
         names = []

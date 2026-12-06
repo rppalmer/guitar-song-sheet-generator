@@ -82,6 +82,11 @@ class SongDetails(unittest.TestCase):
         self.assertEqual(song.tuning, "DADGAD")
         self.assertEqual(labels(song), ["Verse 1"])
 
+    def test_no_capo_written_as_capo_colon_no_capo(self):
+        song = parse_song("Capo: No capo\n[Verse 1]\nla\n")
+        self.assertIsNone(song.capo)
+        self.assertEqual(labels(song), ["Verse 1"])
+
     def test_standard_tuning_is_left_as_the_default(self):
         self.assertIsNone(parse_song("Tuning: Standard\n[Verse 1]\nla\n").tuning)
 

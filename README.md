@@ -13,13 +13,14 @@ python3 -m songsheet make  SONG.txt --artist "Test Band" --title "Paper Lantern"
 
 `check` reports chord problems and writes nothing. `make` writes `Artist - Title/Artist - Title.md` and `.pdf` into the vault folder set in `data/config.json`.
 
-Options: `--capo N`, `--tuning DADGAD`, `--fingering G=320003` (repeatable), `--out FOLDER`, `--force`.
+Options: `--capo N`, `--tuning DADGAD`, `--fingering G=320003` (repeatable), `--alt G=320033` (a second shape shown next to the first in the chord chart; repeatable), `--out FOLDER`, `--force`.
 
 ## What's where
 
 - `songsheet/parse.py`: reads the pasted song. Handles OneNote's two-column paste, section labels, chord charts, capo and tuning.
 - `songsheet/chords.py`: works out the notes a fingering plays and checks them against the chord name.
 - `songsheet/voicings.py`: picks the fingering for each chord. Order: yours, yours with unplayed strings muted, the dictionary, then a search for a simple shape.
+- `songsheet/tab.py`: guitar tab inside a song. Swaps strummed-chord tab for chord names, keeps picked tab, prints repeats once with a count, and breaks long tab to fit a column.
 - `songsheet/format.py`: places chords over words, wraps lines, collapses repeated sections.
 - `songsheet/render.py` and `print.css`: build the note and the PDF. The PDF is printed by Microsoft Edge or Google Chrome in headless mode.
 - `data/chord-dictionary.json`: preferred shapes. Edit freely; the tests check every entry.

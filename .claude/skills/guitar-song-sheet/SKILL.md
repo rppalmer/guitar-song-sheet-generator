@@ -37,11 +37,13 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    - `source: "generated"`: say the shape was found by search and give it.
    - `warnings`: pass each one on in plain words.
    - `sections`: check the order makes sense. If you see "(no label)", ask what that part is.
+   - `tabs`: say in one line what happened to each tab. "Replaced with chord names" means every note was part of a strummed chord, so the sheet shows the names instead. "Kept (picked notes)" means some strings are picked on their own, so the tab stays. A `repeat` above 1 means it prints once with a count, like "(x2)".
 
    If nothing needs attention, go straight to step 6.
 
 5. **Apply the answers with options**, not by editing the song text:
    - `--fingering G=320003` (one per chord; repeat the option for more)
+   - `--alt Amadd9=x02410` (a second shape for the chord chart; see "Second shapes" below)
    - `--capo 2`
    - `--tuning DADGAD`
 
@@ -55,7 +57,9 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 7. **Look at the PDF before saying it's done.** Read the PDF file and check that chords sit over words and nothing looks broken. Then tell the user where the files are, and whether the song fit on one page.
 
-8. **If it doesn't fit on one page, look for more space to save and suggest it.** The tool already merges exact repeats. Look for what it can't decide on its own, and offer specific changes with the lines they'd save:
+8. **If it fits on one page, leave it.** Some repetition is fine, like a last chorus printed in full. Don't offer to shorten a song that already fits.
+
+   **If it doesn't fit on one page, look for more space to save and suggest it.** The tool already merges exact repeats. Look for what it can't decide on its own, and offer specific changes with the lines they'd save:
    - A section that matches an earlier one except for a few extra lines, like a Chorus 2 that is the Chorus plus an ending. Offer to print **[Chorus]** and then only the extra lines under their own label, like **[Chorus 2 ending]**.
    - Lines that are nearly identical, where only a word or a chord differs.
    - Long chord-only parts, like an outro, that could be written as a shorter pattern with a count.
@@ -72,6 +76,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
   python3 -c "from songsheet.chords import check, identify; print(check('G', '320003')); print(identify('020030'))"
   ```
 - **Simpler chords:** if a chord is hard (a barre, four fretted strings, or high on the neck), you may suggest an easier one in your message, like Cmaj7 to C. Say that it changes the sound. The user decides.
+- **Second shapes:** when you suggest another way to play the same chord and the user likes it, don't replace their shape. Add yours with `--alt NAME=FRETS`. The chord chart then shows both shapes side by side under the same name. The song itself still just says the chord name, and the user picks which shape to play. Their shape stays first. The report checks each second shape under `alternatives`; pass on any that has `ok: false`.
 
 ## How the tool places chords
 
@@ -84,6 +89,16 @@ The tool does this; you don't need to.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing differences don't count. If copies disagree, the first copy wins.
 - Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.
+
+## How the tool handles tab
+
+The tool does this too. Tab means rows like `e|---0---3---|`, one per string.
+
+- Websites often wrap long tab, putting the end of each string on its own line below. The tool glues those ends back on.
+- If every note in a tab is part of a chord, struck on three or more strings at once, the tab is swapped for the chord names. If the same name is already written just above the tab, it isn't repeated.
+- If any string is picked on its own, the tab is kept. This includes a bass note followed by a chord.
+- If a kept tab plays the same pattern two or more times, it prints once with a count, like "(x2)". Only the order of the notes counts, not the dashes between them.
+- Long tab is broken into shorter staves that fit the column, at bar lines where possible.
 
 ## Maintenance
 
