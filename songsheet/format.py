@@ -204,7 +204,14 @@ def _label_text(section):
     return f"[{section.label}{extra}]"
 
 
-def layout(song, width):
+def layout(song, width, merge_long_repeats=False):
+    """Rows for the whole song at this line width.
+
+    A repeated lyric line that is too long to fit on one row with its count is "long".
+    A count after a wrapped line could be read as repeating only its last part, so by default
+    a long line prints in full each time. With merge_long_repeats it prints once, followed by
+    its count on a row of its own that says how many rows it covers: "(both lines x3)".
+    """
     blocks = []
     for section, is_reference in collapse_repeats(song.sections):
         block = Block(section.label, reference=is_reference)
@@ -212,11 +219,58 @@ def layout(song, width):
             block.rows.append(("label", _label_text(section)))
         if not is_reference:
             for lines, count in consolidate_lines(section.lines):
+                rows = _line_rows(lines, count, width)
+                if count > 1 and lines[0].kind in ("pair", "lyric") and _text_rows(rows) > 1:
+                    rows = _line_rows(lines, 1, width)
+                    if merge_long_repeats:
+                        n = _text_rows(rows)
+                        covers = "both lines" if n == 2 else f"all {n} lines"
+                        rows.append(("text", " " * CONTINUATION_INDENT + f"({covers} x{count})"))
+                    else:
+                        rows *= count
+                        count = 1
                 if count > 1:
                     block.merged_repeats = True
-                block.rows += _line_rows(lines, count, width)
+                block.rows += rows
         blocks.append(block)
     return blocks
+
+
+def _text_rows(rows):
+    return sum(kind == "text" for kind, _ in rows)
+
+
+@dataclass
+class Fit:
+    font_pt: float
+    width: int
+    blocks: list
+    pages: int
+    merged_long_repeats: bool
+
+
+def fit(song, font_sizes, width_for, pages_for):
+    """Pick the layout for the PDF: the largest font size that fits on one page.
+
+    Long repeated lines are tried in full at every size first. Only if none of those fits
+    are they merged (see layout), trying every size again. pages_for(blocks, font_pt) renders
+    and returns the page count. The result is always the layout rendered last, so the caller's
+    PDF matches it. If nothing fits, that is the last try.
+    """
+    tried = {}
+    result = None
+    for merge in (False, True):
+        for font_pt in font_sizes:
+            width = width_for(font_pt)
+            blocks = layout(song, width, merge_long_repeats=merge)
+            key = (font_pt, repr([b.rows for b in blocks]))
+            if key in tried:
+                continue  # nothing long to merge at this size: same layout, already didn't fit
+            pages = tried[key] = pages_for(blocks, font_pt)
+            result = Fit(font_pt, width, blocks, pages, merge)
+            if pages == 1:
+                return result
+    return result
 
 
 def _line_rows(lines, count, width):

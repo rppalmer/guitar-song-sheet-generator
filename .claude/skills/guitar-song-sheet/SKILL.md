@@ -87,7 +87,8 @@ The tool does this; you don't need to.
 - A chord past the end of the words goes right after the last word. The user reads these as a change into the next line.
 - Long lines wrap at word breaks, and each chord stays over its word. The note and the PDF wrap the same way.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing differences don't count. If copies disagree, the first copy wins.
-- Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear. The report lists where this happened under `repeated_lines_merged_in`.
+- Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear.
+- A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.
 
 ## How the tool handles tab

@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 import unittest
 
 from songsheet.format import (
-    chord_order, collapse_repeats, consolidate_lines, layout, place_chords, wrap_pair, wrap_text,
+    chord_order, collapse_repeats, consolidate_lines, fit, layout, place_chords, wrap_pair, wrap_text,
 )
 from songsheet.parse import parse_song
 
@@ -140,6 +140,71 @@ class RepeatedLines(unittest.TestCase):
     def test_blocks_say_whether_lines_were_merged(self):
         blocks = layout(parse_song("[Intro]\nE\nE\n\n[Verse]\nla\n"), 40)
         self.assertEqual([b.merged_repeats for b in blocks], [True, False])
+
+    LONG = "[Bridge]\n" + "C        A\nand it's a long walk down to the harbor in the morning\n" * 3
+
+    def test_long_repeated_line_prints_in_full_each_time(self):
+        # A count after a wrapped line could be read as repeating only its last part.
+        block = layout(parse_song(self.LONG), 40)[0]
+        texts = [v for k, v in block.rows if k == "text"]
+        self.assertEqual(sum(t.startswith("and it's") for t in texts), 3)
+        self.assertFalse(any("(x" in t for t in texts))
+        self.assertFalse(block.merged_repeats)
+
+    def test_long_repeated_line_can_merge_with_the_count_on_its_own_line(self):
+        block = layout(parse_song(self.LONG), 40, merge_long_repeats=True)[0]
+        texts = [v for k, v in block.rows if k == "text"]
+        self.assertEqual(sum(t.startswith("and it's") for t in texts), 1)
+        self.assertEqual(texts[-1], "  (both lines x3)")
+        self.assertFalse(any("(x3)" in t for t in texts))
+        self.assertTrue(block.merged_repeats)
+
+    def test_count_names_how_many_lines_it_covers(self):
+        block = layout(parse_song(self.LONG), 20, merge_long_repeats=True)[0]
+        texts = [v for k, v in block.rows if k == "text"]
+        self.assertEqual(texts[-1], f"  (all {len(texts) - 1} lines x3)")
+
+    def test_short_repeated_line_still_merges_in_either_mode(self):
+        text = "[Bridge]\nC        A\nall the way home\nC        A\nall the way home\n"
+        for merge in (False, True):
+            rows = layout(parse_song(text), 40, merge_long_repeats=merge)[0].rows
+            self.assertEqual(rows[-1], ("text", "all the way home (x2)"))
+
+    def test_a_line_that_wraps_only_because_of_the_count_is_long(self):
+        line = "x" * 35 + " end"  # 39 characters: fits in 40, but not with " (x2)"
+        rows = layout(parse_song(f"[V]\n{line}\n{line}\n"), 40)[0].rows
+        self.assertEqual(rows[1:], [("text", line), ("text", line)])
+
+
+class FitOnOnePage(unittest.TestCase):
+    """fit() tries long repeats in full at every size first, and merges them only if that can't fit."""
+    LONG = RepeatedLines.LONG
+
+    def run_fit(self, text, fits):
+        tried = []
+
+        def pages_for(blocks, size):
+            merged = any(b.merged_repeats for b in blocks)
+            tried.append((size, merged))
+            return 1 if fits(size, merged) else 2
+
+        result = fit(parse_song(text), [12, 10, 9], lambda size: 40, pages_for)
+        return result, tried
+
+    def test_in_full_wins_when_it_fits_at_any_size(self):
+        result, tried = self.run_fit(self.LONG, lambda size, merged: size == 9)
+        self.assertEqual((result.font_pt, result.merged_long_repeats), (9, False))
+        self.assertEqual(tried, [(12, False), (10, False), (9, False)])
+
+    def test_merges_when_in_full_never_fits(self):
+        result, tried = self.run_fit(self.LONG, lambda size, merged: merged)
+        self.assertEqual((result.font_pt, result.merged_long_repeats, result.pages), (12, True, 1))
+        self.assertEqual(tried, [(12, False), (10, False), (9, False), (12, True)])
+
+    def test_no_second_pass_when_there_is_nothing_long_to_merge(self):
+        result, tried = self.run_fit("[V]\nla\nla\n", lambda size, merged: False)
+        self.assertEqual(tried, [(12, True), (10, True), (9, True)])  # short repeats merge as always
+        self.assertEqual((result.font_pt, result.pages), (9, 2))
 
 
 class Layout(unittest.TestCase):

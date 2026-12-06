@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, parse_chord
-from songsheet.format import chord_order, collapse_repeats, layout
+from songsheet.format import chord_order, collapse_repeats, fit, layout
 from songsheet.parse import parse_song
 from songsheet.tab import resolve_tabs
 from songsheet.render import (
@@ -144,13 +144,20 @@ def cmd_make(args):
     heading = f"{args.artist} – {args.title}"
     with tempfile.TemporaryDirectory() as tmp:
         tmp_pdf = Path(tmp) / "sheet.pdf"
-        for font_pt in FONT_SIZES:
-            width = width_for(font_pt)
-            blocks = layout(song, width)
+
+        def pages_for(blocks, font_pt):
             chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
-            pages = html_to_pdf(build_html(heading, details, chart, blocks, font_pt), tmp_pdf)
-            if pages == 1:
-                break
+            return html_to_pdf(build_html(heading, details, chart, blocks, font_pt), tmp_pdf)
+
+        result = fit(song, FONT_SIZES, width_for, pages_for)
+        # fit() returns the layout it rendered last, so tmp_pdf already holds its PDF.
+        font_pt, width, blocks, pages = result.font_pt, result.width, result.blocks, result.pages
+        chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
+        report["repeated_lines_merged_in"] = [b.label or "(no label)" for b in blocks if b.merged_repeats]
+        if result.merged_long_repeats:
+            report["warnings"].append(
+                "Long repeated lines printed in full didn't fit on one page, so they print once "
+                "with a count on its own line, like \"(both lines x3)\".")
         if pages > 1:
             report["warnings"].append(f"Doesn't fit on one page even at {font_pt}pt; the PDF has {pages} pages.")
         folder.mkdir(parents=True, exist_ok=True)
