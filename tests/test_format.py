@@ -232,6 +232,13 @@ class FitOnOnePage(unittest.TestCase):
         self.assertEqual((result.font_pt, result.pages), (9, 2))
 
 
+    def test_a_two_page_song_takes_the_largest_size_that_fits_two_pages(self):
+        def pages_for(blocks, size):
+            return {12: 3, 10: 2, 9: 2}[size]
+        result = fit(parse_song("[V]\nla\n"), [12, 10, 9], lambda size: 40, pages_for, max_pages=2)
+        self.assertEqual((result.font_pt, result.pages), (10, 2))
+
+
 class Layout(unittest.TestCase):
     def test_reference_sections_print_as_just_the_label(self):
         song = parse_song("[Chorus]\nla\n\n[Chorus x2]\n")

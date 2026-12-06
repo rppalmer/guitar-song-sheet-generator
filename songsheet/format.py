@@ -254,8 +254,9 @@ class Fit:
     merged_long_repeats: bool
 
 
-def fit(song, font_sizes, width_for, pages_for):
-    """Pick the layout for the PDF: the largest font size that fits on one page.
+def fit(song, font_sizes, width_for, pages_for, max_pages=1):
+    """Pick the layout for the PDF: the largest font size that fits on max_pages pages
+    (one page, unless the song is too long for one even at the smallest size).
 
     Long repeated lines are tried in full at every size first. Only if none of those fits
     are they merged (see layout), trying every size again. pages_for(blocks, font_pt) renders
@@ -273,7 +274,7 @@ def fit(song, font_sizes, width_for, pages_for):
                 continue  # nothing long to merge at this size: same layout, already didn't fit
             pages = tried[key] = pages_for(blocks, font_pt)
             result = Fit(font_pt, width, blocks, pages, merge)
-            if pages == 1:
+            if pages <= max_pages:
                 return result
     return result
 

@@ -186,7 +186,13 @@ def cmd_make(args):
                 report["warnings"].append(
                     "It only fits on one page with some sections continuing in the next column.")
             else:
-                pages_for(result.blocks, result.font_pt)  # put the unsplit PDF back
+                # Two pages, then. Small text gains nothing there, so use the largest
+                # size that fits two pages, at the normal sizes only.
+                two = fit(song, FONT_SIZES, width_for, pages_for, max_pages=2)
+                if two.pages <= 2:
+                    result = two
+                else:
+                    pages_for(result.blocks, result.font_pt)  # put the unsplit PDF back
         # fit() returns the layout it rendered last, so tmp_pdf already holds its PDF.
         font_pt, width, blocks, pages = result.font_pt, result.width, result.blocks, result.pages
         chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
@@ -196,7 +202,8 @@ def cmd_make(args):
                 "Long repeated lines printed in full didn't fit on one page, so they print once "
                 "with a count on its own line, like \"(both lines x3)\".")
         if pages > 1:
-            report["warnings"].append(f"Doesn't fit on one page even at {font_pt}pt; the PDF has {pages} pages.")
+            report["warnings"].append(f"Doesn't fit on one page even at {sizes[-1]}pt, so it's {pages} pages "
+                                      f"at {font_pt}pt. Reading order: page 1 left, page 1 right, then page 2.")
         folder.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(tmp_pdf, pdf_path)
     note_path.write_text(build_note(heading, details, chart, blocks, pdf_path.name))
