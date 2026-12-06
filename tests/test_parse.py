@@ -97,6 +97,8 @@ class SongDetails(unittest.TestCase):
         self.assertEqual((song.tuning, song.capo), ("EbAbDbGbBbEb", None))
         song = parse_song("Tuning: E A D G B ECapo: 3rd fret\n[Verse 1]\nla\n")
         self.assertEqual((song.tuning, song.capo), (None, 3))
+        song = parse_song("Tuning: E A D G B EKey: C#mCapo: \n[Verse 1]\nla\n")
+        self.assertEqual((song.tuning, song.capo), (None, None))
 
     def test_standard_tuning_is_left_as_the_default(self):
         self.assertIsNone(parse_song("Tuning: Standard\n[Verse 1]\nla\n").tuning)

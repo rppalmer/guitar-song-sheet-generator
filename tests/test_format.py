@@ -86,6 +86,12 @@ class Repeats(unittest.TestCase):
         self.assertEqual([(s.label, ref) for s, ref in kept],
                          [("Chorus", False), ("Verse", False), ("Chorus", True)])
 
+    def test_punctuation_differences_still_collapse(self):
+        # The user wants the chorus condensed even when a copy has extra commas.
+        song = parse_song("[Chorus]\nC    D\nI do not wish you, to understand.\n\n"
+                          "[Chorus]\nC    D\nI do not wish you to understand\n")
+        self.assertEqual([ref for _, ref in collapse_repeats(song.sections)], [False, True])
+
     def test_same_label_with_different_words_is_kept_in_full(self):
         song = parse_song("[Pre-Chorus]\nEm\nYou won't stay\n\n[Pre-Chorus]\nEm\nYou won't wait\n")
         self.assertEqual([ref for _, ref in collapse_repeats(song.sections)], [False, False])

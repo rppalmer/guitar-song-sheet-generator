@@ -42,6 +42,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
    - A part that comes once, late in the song, with a different chord pattern is the **[Bridge]**.
    - Chord-only parts at the start or end are **[Intro]** or **[Outro]**. So are a few lines repeated at the very end, like a last line sung over and over.
    - If a repeat of the chorus differs only in a small way, like a backing-vocal echo in brackets left out, copy the first chorus over it, so it prints as just **[Chorus]**. Say so in your message, since it changes the words slightly.
+   - Always condense the chorus. When later choruses are the chorus plus an extra line or two, print **[Chorus]** and put the extra lines under their own label, like **[Chorus ending]**. Do this without asking; the user always wants it. Mention it in one line.
 
    Put a blank line before each label. Tell the user the labels in one line, like "I labelled it Verse 1, Chorus, Verse 2, Chorus, Bridge, Verse 3, Chorus, Outro."
 
@@ -115,7 +116,7 @@ The tool does this; you don't need to.
 - A chord in the gap between words moves to the next word.
 - A chord past the end of the words goes right after the last word. The user reads these as a change into the next line.
 - Long lines wrap at word breaks, and each chord stays over its word. The note and the PDF wrap the same way.
-- A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing differences don't count. If copies disagree, the first copy wins.
+- A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing and punctuation differences don't count, like an extra comma in one copy. If copies disagree, the first copy wins.
 - Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear.
 - A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
 - The text size is the largest that fits on one page, from 12pt down to 9pt.

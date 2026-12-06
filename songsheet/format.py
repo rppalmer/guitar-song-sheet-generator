@@ -5,6 +5,7 @@ Rows are ("label", text), ("chords", [(column, name), ...]) or ("text", text).
 The renderer turns them into the plain-text note and the bold two-column PDF.
 """
 
+import re
 from dataclasses import dataclass, field
 
 from songsheet.tab import wrap_tab
@@ -158,12 +159,13 @@ def consolidate_lines(lines):
 
 def _section_key(section):
     """Two sections are the same if they have the same words and the same chords in the same order.
-    Spacing does not count: hand-made sheets often space the same chorus differently."""
+    Spacing and punctuation do not count: hand-made sheets often space the same chorus
+    differently, and websites add or drop commas between copies. The first copy is printed."""
     words, chords, tabs = [], [], []
     for line in section.lines:
         chords += [n for _, n in line.chords]
         if line.lyric:
-            words += line.lyric.lower().split()
+            words += [w for w in (re.sub(r"[^\w']", "", w) for w in line.lyric.lower().split()) if w]
         tabs += [body for _, body in line.tab]
     return tuple(words), tuple(chords), tuple(tabs)
 

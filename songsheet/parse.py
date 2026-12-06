@@ -212,6 +212,7 @@ def _take_song_details(lines, song):
             # Websites run the capo onto the tuning line: "Tuning: Eb Ab Db Gb Bb EbCapo: No capo"
             tuning, *rest = re.split(r"(?i)capo", m.group(1), maxsplit=1)
             capo = rest[0] if rest else ""
+            tuning = re.split(r"(?i)key\s*:", tuning, maxsplit=1)[0]  # and the key: "EKey: C#m"
             song.tuning = read_tuning(tuning)
             if fret := re.search(r"\d+", capo):
                 song.capo = int(fret.group())
