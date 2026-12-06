@@ -79,10 +79,14 @@ def chords_on_line(line):
     with their columns. Otherwise return None: it is a lyric."""
     chords = []
     for m in re.finditer(r"\S+", line):
-        token = m.group()
+        token, column = m.group(), m.start()
         if _IGNORABLE.match(token):
             continue
-        found = _chord_run(token, m.start())
+        if token.strip("|") != token and token.strip("|"):
+            # A bar line stuck to a chord: "|Fmaj7" or "Dm|"
+            column += len(token) - len(token.lstrip("|"))
+            token = token.strip("|")
+        found = _chord_run(token, column)
         if found is None:
             return None
         chords += found

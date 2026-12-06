@@ -21,6 +21,10 @@ def chords_over(placed, lyric):
 
 
 class PlaceChords(unittest.TestCase):
+    def test_a_hyphen_splits_words_for_chord_placement(self):
+        placed, _ = place_chords([(0, "G"), (14, "D")], "Clack-clack-clackin' on")
+        self.assertEqual(placed, [(0, "G"), (12, "D")])
+
     def test_chord_in_the_middle_of_a_word_moves_to_the_start_of_it(self):
         placed, lyric = place_chords([(0, "Em"), (17, "C")], "The birds begin to sing")
         self.assertEqual(chords_over(placed, lyric), [("Em", "The"), ("C", "to")])

@@ -1,4 +1,5 @@
-"""The chord book: one note in the vault listing every chord shape used by any song sheet.
+"""The chord book: one note in the vault showing every chord shape used by any song sheet,
+as chord charts grouped by letter.
 
 It is rebuilt from the song notes themselves, not from a separate list. So it picks up
 hand edits to a note, and a deleted song drops out. `make` rebuilds it after each song.
@@ -17,13 +18,14 @@ STANDARD_LABELS = "e B G D A E"
 _STRING_ROW = re.compile(r"^\s*([A-Ga-g][#b]?)\|(.*)$")
 
 
-def read_chart(note_text):
+def read_chart(note_text, every_block=False):
     """The chord chart at the top of a song note: a list of (name, frets, string labels).
-    frets are low E first, like "x02220", or dash-joined when a fret is 10 or higher."""
+    frets are low E first, like "x02220", or dash-joined when a fret is 10 or higher.
+    every_block reads the charts in all code blocks, as in the chord book itself."""
     blocks = re.findall(r"```\n(.*?)```", note_text, re.S)
     if not blocks:
         return []
-    lines = blocks[0].splitlines()
+    lines = "\n".join(blocks if every_block else blocks[:1]).splitlines()
     found = []
     for i in range(len(lines) - 6):
         names = lines[i].split()
@@ -44,7 +46,8 @@ def read_chart(note_text):
 
 
 def collect(root):
-    """{string labels: {chord name: {frets: [song, ...]}}} from every song note under root."""
+    """{string labels: {chord name: {frets: [song, ...]}}}. The songs decide the order of
+    shapes: the most used shape of a chord comes first from every song note under root."""
     shapes = {}
     for folder in sorted(p for p in Path(root).iterdir() if p.is_dir()):
         note = folder / f"{folder.name}.md"
@@ -66,7 +69,7 @@ def _sort_key(name):
 
 def build_book(shapes):
     out = ["# Chords", "",
-           "Every chord shape used in the song sheets in this folder, with the songs that use it.",
+           "Every chord shape used in the song sheets in this folder.",
            "Rebuilt automatically each time a song sheet is made.", ""]
     for labels in sorted(shapes, key=lambda l: l != STANDARD_LABELS):
         by_name = shapes[labels]
@@ -75,13 +78,11 @@ def build_book(shapes):
         letters = sorted({_sort_key(n)[0] for n in by_name})
         for letter in letters:
             names = sorted((n for n in by_name if _sort_key(n)[0] == letter), key=_sort_key)
-            fingerings, alternatives, usage = {}, {}, []
+            fingerings, alternatives = {}, {}
             for name in names:
                 ordered = sorted(by_name[name].items(), key=lambda kv: -len(kv[1]))
                 fingerings[name] = ordered[0][0]
                 alternatives[name] = [f for f, _ in ordered[1:]]
-                for frets, songs in ordered:
-                    usage.append(f"- **{name}** `{frets}`: {', '.join(songs)}")
             tuning = STANDARD_TUNING if labels == STANDARD_LABELS else "".join(reversed(labels.split()))
             rows = chart_rows(names, fingerings, WIDTH, tuning, alternatives)
             chart = []
@@ -95,14 +96,14 @@ def build_book(shapes):
                 else:
                     chart.append(value)
             heading = "##" if labels == STANDARD_LABELS else "###"
-            out += [f"{heading} {letter}", "", "```", *chart, "```", "", *usage, ""]
+            out += [f"{heading} {letter}", "", "```", *chart, "```", ""]
     return "\n".join(out)
 
 
 def update(root):
     """Rebuild the chord book. Returns (path, shapes added since the last build)."""
     path = Path(root) / BOOK_NAME
-    before = set(re.findall(r"^- \*\*(\S+)\*\* `([^`]+)`", path.read_text(), re.M)) if path.exists() else set()
+    before = {(n, f) for n, f, _ in read_chart(path.read_text(), every_block=True)} if path.exists() else set()
     shapes = collect(root)
     path.write_text(build_book(shapes))
     after = {(name, frets) for by_name in shapes.values() for name, f in by_name.items() for frets in f}

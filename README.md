@@ -13,7 +13,7 @@ python3 -m songsheet make  SONG.txt --artist "Test Band" --title "Paper Lantern"
 
 `check` reports chord problems and writes nothing. `make` writes `Artist - Title/Artist - Title.md` and `.pdf` into the vault folder set in `data/config.json`.
 
-`make` also rebuilds `Chords.md` in the vault folder: every chord shape used by any song sheet, with the songs that use it. `python3 -m songsheet chords` rebuilds it on its own.
+`make` also rebuilds `Chords.md` in the vault folder: every chord shape used by any song sheet, as chord charts grouped by letter. `python3 -m songsheet chords` rebuilds it on its own.
 
 Options: `--capo N`, `--tuning DADGAD` ("half step down" works too; a guitar tuned down as a whole keeps the usual chord names), `--fingering G=320003` (repeatable), `--alt G=320033` (a second shape shown next to the first in the chord chart; repeatable), `--no-alt G` (don't add the usual shape next to a kept variant like G5 for G), `--out FOLDER`, `--force`.
 

@@ -26,7 +26,8 @@ class Block:
 def place_chords(chords, lyric):
     """Best-effort placement, as agreed with the user:
     - the lyric's leading spaces are removed and chords shift with it
-    - a chord in the middle of a word moves to the start of that word
+    - a chord in the middle of a word moves to the start of that word; in
+      "Clack-clack-clackin'" each hyphenated part counts as its own word
     - a chord in the gap between words moves to the next word
     - chords past the end of the words go right after the last word (a transition into the next line)
     - chords never overlap
@@ -43,7 +44,7 @@ def place_chords(chords, lyric):
             while col < len(lyric) and lyric[col] == " ":
                 col += 1
         else:
-            while col > 0 and lyric[col - 1] != " ":
+            while col > 0 and lyric[col - 1] not in " -":  # a hyphen splits words too
                 col -= 1
         placed.append([col, name])
     col = len(lyric) + 2

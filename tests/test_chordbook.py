@@ -27,7 +27,7 @@ class ReadChart(unittest.TestCase):
 
 
 class Book(unittest.TestCase):
-    def test_lists_each_shape_with_its_songs_and_reports_new_ones(self):
+    def test_shows_each_shape_once_and_reports_new_ones(self):
         with tempfile.TemporaryDirectory() as tmp:
             for song, chords in (("A - One", {"G": ["320003"]}),
                                  ("B - Two", {"G": ["320003"], "C": ["x32010"]})):
@@ -36,8 +36,8 @@ class Book(unittest.TestCase):
             path, added = chordbook.update(tmp)
             self.assertEqual(added, [("C", "x32010"), ("G", "320003")])
             text = path.read_text()
-            self.assertIn("- **G** `320003`: A - One, B - Two", text)
-            self.assertIn("- **C** `x32010`: B - Two", text)
+            self.assertEqual({(n, f) for n, f, _ in chordbook.read_chart(text, every_block=True)},
+                             {("C", "x32010"), ("G", "320003")})
             self.assertIn("e|--3--", text)  # high e on top, labelled lower-case
             _, added = chordbook.update(tmp)
             self.assertEqual(added, [])

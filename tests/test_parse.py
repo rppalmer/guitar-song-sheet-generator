@@ -85,6 +85,9 @@ class MarkedChords(unittest.TestCase):
     def test_a_dashed_word_is_still_a_lyric(self):
         self.assertIsNone(chords_on_line("A well-known song"))
 
+    def test_bar_lines_stuck_to_chords(self):
+        self.assertEqual(chords_on_line("|Dm   Em7/D |Dm |"), [(1, "Dm"), (6, "Em7/D"), (13, "Dm")])
+
 
 class SongDetails(unittest.TestCase):
     def test_capo_and_tuning_are_read_and_not_treated_as_lyrics(self):

@@ -135,7 +135,7 @@ The tool does this too. Tab means rows like `e|---0---3---|`, one per string.
 
 ## The chord book
 
-`Chords.md` in the vault folder lists every chord shape used by any song sheet, grouped by letter, with the songs that use each shape. `make` rebuilds it after every song, from the song notes themselves, so hand edits to a note show up. The report's `chord_book.new_shapes` lists shapes that weren't in it before; mention them in one line. To rebuild it by hand: `python3 -m songsheet chords`.
+`Chords.md` in the vault folder shows every chord shape used by any song sheet, as chord charts grouped by letter. It doesn't list which songs use them; the user didn't want that. `make` rebuilds it after every song, from the song notes themselves, so hand edits to a note show up. The report's `chord_book.new_shapes` lists shapes that weren't in it before; mention them in one line. To rebuild it by hand: `python3 -m songsheet chords`.
 
 ## Maintenance
 
