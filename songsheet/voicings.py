@@ -20,9 +20,16 @@ DICTIONARY = Path(__file__).resolve().parent.parent / "data" / "chord-dictionary
 
 
 def load_dictionary(path=DICTIONARY):
-    """Chord name -> fingering. Names are cleaned up the same way as in songs."""
+    """Chord name -> fingering. Names are cleaned up the same way as in songs.
+    An entry can be a list: the first shape is used, the rest are easier versions (see dictionary_alts)."""
     raw = json.loads(Path(path).read_text())["chords"]
-    return {parse_chord(name).name: fingering for name, fingering in raw.items()}
+    return {parse_chord(name).name: f[0] if isinstance(f, list) else f for name, f in raw.items()}
+
+
+def dictionary_alts(path=DICTIONARY):
+    """Chord name -> the easier shapes listed after the main one, shown beside it in the chart."""
+    raw = json.loads(Path(path).read_text())["chords"]
+    return {parse_chord(name).name: f[1:] for name, f in raw.items() if isinstance(f, list) and len(f) > 1}
 
 
 def _fingering_text(frets):

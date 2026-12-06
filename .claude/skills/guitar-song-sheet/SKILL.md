@@ -14,7 +14,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 
 ## About the user
 
-- Plays acoustic rhythm guitar and sings. Recreational, not a pro. Prefers simple shapes.
+- Plays acoustic rhythm guitar and sings. Recreational, not a pro. Can play barre chords.
 - Their own arrangement is the authority, even when it differs from the recording.
 - Their charts often write 0 for strings they don't play. They play D as xx0232 and B as x2444x.
 - They want plain-English replies: short sentences, no jargon walls.
@@ -105,6 +105,7 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
   ```
   python3 -c "from songsheet.chords import check, identify; print(check('G', '320003')); print(identify('020030'))"
   ```
+- **Lean toward the original chords and shapes.** Use the chord names and shapes the song gives. Don't swap in a different chord or a smaller shape unless there's a good reason, and then ask or say so. When the song gives no shape, the dictionary's full chord comes first, like the F# barre (244322). The easier version goes beside it in the chart, which the tool does on its own. Don't pass `--fingering` to make an easier shape the main one.
 - **Simpler chords:** if a chord is hard (a barre, four fretted strings, or high on the neck), you may suggest an easier one in your message, like Cmaj7 to C. Say that it changes the sound. The user decides.
 - **Second shapes:** when you suggest another way to play the same chord and the user likes it, don't replace their shape. Add yours with `--alt NAME=FRETS`. The chord chart then shows both shapes side by side under the same name. The song itself still just says the chord name, and the user picks which shape to play. Their shape stays first. The report checks each second shape under `alternatives`; pass on any that has `ok: false`.
 
@@ -119,7 +120,7 @@ The tool does this; you don't need to.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing and punctuation differences don't count, like an extra comma in one copy. If copies disagree, the first copy wins.
 - Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear.
 - A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
-- The text size is the largest that fits on one page, from 12pt down to 9pt.
+- The text size is the largest that fits on one page, from 12pt down to 9pt. Below 9pt only when the user agrees: `--smallest 8.5` lets it go down to that size. The user said yes to this for long songs, preferring smaller text to fewer chords. If even 8pt doesn't fit, print a verse's chord pattern once at its top when every line uses the same chords, then the lyrics below.
 - In the PDF, a section stays in one column. Only a section taller than a whole column is split, between lines, so it doesn't push everything onto page 2.
 - If a song still doesn't fit on one page at 9pt, the tool lets sections continue in the next column and shrinks the gaps between them. It never splits a chord row from its words, or a label from its first line. It says so in `warnings`; pass it on in one line. Only if that fails too is the song over a page.
 

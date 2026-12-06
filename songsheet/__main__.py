@@ -14,8 +14,11 @@ Options for both:
   --fingering G=320003      use this fingering (repeatable); overrides the song's chart
   --alt Amadd9=x02410       also show this shape in the chord chart, next to the main one
                             (repeatable). The song still just says "Amadd9"; the player picks.
+  --smallest 8              let the text go below 9pt, down to this size, to fit one page.
+                            Only when the user asks: small print is hard to read on a stand.
   --no-alt G                when the song's own shape is a close variant (G5 for G), the tool
-                            keeps it and adds the usual shape beside it. This leaves that out.
+                            keeps it and adds the usual shape beside it. A full barre chord from
+                            the dictionary gets its easier version beside it. This leaves those out.
 
   python3 -m songsheet chords
       Rebuilds the chord book (Chords.md in the output folder): every chord shape used by
@@ -38,7 +41,7 @@ from songsheet.tab import resolve_tabs
 from songsheet.render import (
     FONT_SIZES, build_html, build_note, chart_rows, full_width_for, html_to_pdf, width_for,
 )
-from songsheet.voicings import choose_fingering, load_dictionary
+from songsheet.voicings import choose_fingering, dictionary_alts, load_dictionary
 
 CONFIG = Path(__file__).resolve().parent.parent / "data" / "config.json"
 
@@ -103,7 +106,13 @@ def _prepare(args):
     order = chord_order(song.sections)
     choices = [choose_fingering(name, supplied.get(name), dictionary, tuning) for name in order]
     no_alt = {parse_chord(name).name for name in args.no_alt or []}
+    easier = dictionary_alts()
     for choice in choices:
+        # A full chord from the dictionary gets its easier version beside it, unless --no-alt.
+        if choice["source"] == "dictionary" and choice["chord"] not in no_alt:
+            for f in easier.get(choice["chord"], []):
+                if f not in alternatives.get(choice["chord"], []):
+                    alternatives.setdefault(choice["chord"], []).append(f)
         # The usual shape goes next to a kept variant, unless --no-alt says otherwise.
         usual = choice.get("suggested_alt")
         if usual and choice["chord"] not in no_alt and usual not in alternatives.get(choice["chord"], []):
@@ -165,11 +174,12 @@ def cmd_make(args):
             chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
             return html_to_pdf(build_html(heading, details, chart, blocks, font_pt, split_all), tmp_pdf)
 
-        result = fit(song, FONT_SIZES, width_for, pages_for)
+        sizes = FONT_SIZES + [f for f in (8.5, 8, 7.5, 7) if args.smallest and f >= args.smallest]
+        result = fit(song, sizes, width_for, pages_for)
         if result.pages > 1:
             # Last resort: let sections break across columns, which fills the gaps
             # that whole sections leave at the bottom of a column.
-            split = fit(song, FONT_SIZES, width_for, lambda b, f: pages_for(b, f, split_all=True))
+            split = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True))
             if split.pages == 1:
                 result = split
                 report["warnings"].append(
@@ -232,6 +242,8 @@ def main(argv=None):
         p.add_argument("--no-alt", action="append",
                        help="NAME: don't add the usual shape next to a kept variant, e.g. G")
         p.add_argument("--force", action="store_true", help="replace an existing song")
+        p.add_argument("--smallest", type=float,
+                       help="allow text smaller than 9pt, down to this size (7 at the least), to fit one page")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)

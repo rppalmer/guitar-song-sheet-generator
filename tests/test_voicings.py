@@ -6,7 +6,7 @@ Run with: python3 -m unittest
 import unittest
 
 from songsheet.chords import check, identify
-from songsheet.voicings import choose_fingering, find_voicing, load_dictionary
+from songsheet.voicings import choose_fingering, dictionary_alts, find_voicing, load_dictionary
 
 
 class Dictionary(unittest.TestCase):
@@ -14,6 +14,17 @@ class Dictionary(unittest.TestCase):
         for name, fingering in load_dictionary().items():
             with self.subTest(chord=name):
                 self.assertTrue(check(name, fingering)["ok"], check(name, fingering))
+
+    def test_every_easier_version_really_plays_its_chord(self):
+        for name, shapes in dictionary_alts().items():
+            for fingering in shapes:
+                with self.subTest(chord=name, fingering=fingering):
+                    self.assertTrue(check(name, fingering)["ok"], check(name, fingering))
+
+    def test_barre_chords_come_first_with_the_easier_version_beside(self):
+        d, easier = load_dictionary(), dictionary_alts()
+        self.assertEqual((d["F#"], easier["F#"]), ("244322", ["xx4322"]))
+        self.assertEqual((d["F"], easier["F"]), ("133211", ["xx3211"]))
 
     def test_your_preferred_shapes_are_in_it(self):
         d = load_dictionary()
@@ -81,9 +92,9 @@ class ChooseFingering(unittest.TestCase):
         self.assertEqual((c["fingering"], c["source"]), ("x02210", "dictionary"))
 
     def test_no_fingering_and_not_in_dictionary_is_generated(self):
-        c = self.choose("C#m", None)
+        c = self.choose("Ebm", None)
         self.assertEqual(c["source"], "generated")
-        self.assertTrue(check("C#m", c["fingering"])["ok"])
+        self.assertTrue(check("Ebm", c["fingering"])["ok"])
 
 
 if __name__ == "__main__":
