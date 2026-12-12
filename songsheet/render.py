@@ -119,9 +119,10 @@ LINE_HEIGHT = 1.2
 _TAB_ROW = re.compile(r"^\s*[A-Ga-g]\s*\|")
 
 
-def column_rows(font_pt, chart):
-    """Rows that fit in one column on page 1, under the title and chord chart."""
-    used = HEADER_PT + (len(chart) + 1) * font_pt * LINE_HEIGHT
+def column_rows(font_pt, chart, wide_rows=0):
+    """Rows that fit in one column on page 1, under the title, the chord chart and any
+    full-width tab (wide_rows, counting the gaps after each of its sections)."""
+    used = HEADER_PT + (len(chart) + 1 + wide_rows) * font_pt * LINE_HEIGHT
     return int((PAGE_HEIGHT_PT - used) // (font_pt * LINE_HEIGHT)) - 1
 
 
@@ -186,9 +187,14 @@ def build_html(heading, details, chart, blocks, font_pt, split_all=False):
     # A section taller than a column would be pushed whole onto the next page, leaving
     # page 1 nearly empty. Those, and only those, are split into pieces that each fit.
     # split_all lets every section break across columns: the last resort for fitting one page.
-    max_rows = column_rows(font_pt, chart)
+    # Tab at the start of the song goes across the whole page, above the two columns.
+    wide = [b for b in blocks if b.wide]
+    wide_html = "".join(f"<pre>{rows_to_html(b.rows)}</pre>" for b in wide)
+    max_rows = column_rows(font_pt, chart, sum(len(b.rows) + 1 for b in wide))
     body = ""
     for b in blocks:
+        if b.wide:
+            continue
         chunks = split_everywhere(b.rows) if split_all else split_tall(b.rows, max_rows)
         for n, chunk in enumerate(chunks):
             css_class = ' class="gss-continued"' if n < len(chunks) - 1 else ""
@@ -200,7 +206,7 @@ def build_html(heading, details, chart, blocks, font_pt, split_all=False):
     return (
         f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head>'
         f'<body><div class="guitar-song-sheet"><h1>{html.escape(heading)}</h1>{details_html}'
-        f"<pre>{rows_to_html(chart)}</pre><div class=\"{body_class}\">{body}</div></div></body></html>"
+        f"<pre>{rows_to_html(chart)}</pre>{wide_html}<div class=\"{body_class}\">{body}</div></div></body></html>"
     )
 
 

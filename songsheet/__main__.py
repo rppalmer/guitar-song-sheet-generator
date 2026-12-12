@@ -142,7 +142,7 @@ def _prepare(args):
     if song.tuning:
         details.append(f"Tuning: {describe_tuning(song.tuning)}")
 
-    merged = [b.label or "(no label)" for b in layout(song, width_for(FONT_SIZES[0])) if b.merged_repeats]
+    merged = [b.label or "(no label)" for b in layout(song, width_for(FONT_SIZES[0]), wide_width=full_width_for(FONT_SIZES[0])) if b.merged_repeats]
     report = {
         "song": f"{args.artist} – {args.title}",
         "capo": song.capo,
@@ -176,11 +176,11 @@ def cmd_make(args):
             return html_to_pdf(build_html(heading, details, chart, blocks, font_pt, split_all), tmp_pdf)
 
         sizes = FONT_SIZES + [f for f in (8.5, 8, 7.5, 7) if args.smallest and f >= args.smallest]
-        result = fit(song, sizes, width_for, pages_for)
+        result = fit(song, sizes, width_for, pages_for, wide_width_for=full_width_for)
         if result.pages > 1:
             # Last resort: let sections break across columns, which fills the gaps
             # that whole sections leave at the bottom of a column.
-            split = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True))
+            split = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True), wide_width_for=full_width_for)
             if split.pages == 1:
                 result = split
                 report["warnings"].append(
@@ -188,8 +188,8 @@ def cmd_make(args):
             else:
                 # Two pages, then: the largest size that fits two pages, with sections
                 # whole or continuing in the next column, whichever allows larger text.
-                whole = fit(song, sizes, width_for, pages_for, max_pages=2)
-                cont = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True), max_pages=2)
+                whole = fit(song, sizes, width_for, pages_for, max_pages=2, wide_width_for=full_width_for)
+                cont = fit(song, sizes, width_for, lambda b, f: pages_for(b, f, split_all=True), max_pages=2, wide_width_for=full_width_for)
                 options = [(r, flag) for r, flag in ((whole, False), (cont, True)) if r.pages <= 2]
                 if options:
                     result, flag = max(options, key=lambda o: (o[0].font_pt, not o[1]))

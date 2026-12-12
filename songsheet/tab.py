@@ -142,13 +142,11 @@ def _break_points(tab):
     return bars, gaps
 
 
-def wrap_tab(tab, width, mark=""):
-    """Rows of text no wider than `width`. Long tab becomes several staves, with a blank row
-    between them. A repeat mark like "(x2)" goes after the top string of the last staff."""
+def _staff_cuts(tab, width, mark=""):
+    """Where long tab is cut into staves: (start, end) columns of each staff's body."""
     pad = max(len(n) for n, _ in tab)
-    prefix = [n.ljust(pad) + "|" for n, _ in tab]
     # one spare for the closing bar line each staff gets
-    room = max(8, width - len(prefix[0]) - 1 - (len(mark) + 1 if mark else 0))
+    room = max(8, width - (pad + 1) - 1 - (len(mark) + 1 if mark else 0))
     total = len(tab[0][1])
     bars, gaps = _break_points(tab)
 
@@ -164,18 +162,49 @@ def wrap_tab(tab, width, mark=""):
     # A last staff with no notes is only the trailing dashes: leave it off.
     if len(cuts) > 1 and not any(re.search(r"\d", body[start:]) for _, body in tab):
         cuts.pop()
+    return cuts
+
+
+def wrap_tab_rows(tab, width, mark="", chords=None):
+    """Rows ("text" or "chords") no wider than `width`. Long tab becomes several staves, with a
+    blank row between them. A repeat mark like "(x2)" goes after the top string of the last staff.
+
+    chords are the names written above the tab, as (column, name) pairs counted from the start
+    of the tab line as written. Each staff gets the names over its own bars, so a name stays
+    over the notes it was written over."""
+    pad = max(len(n) for n, _ in tab)
+    prefix = [n.ljust(pad) + "|" for n, _ in tab]
+    cuts = _staff_cuts(tab, width, mark)
 
     rows = []
     for k, (a, b) in enumerate(cuts):
         if k:
-            rows.append("")
+            rows.append(("text", ""))
+        if chords:
+            last = k == len(cuts) - 1
+            # a name past the last cut (over trailing dashes) goes on the last staff
+            here = [(c - len(prefix[0]), n) for c, n in chords
+                    if a <= c - len(prefix[0]) < b or (last and c - len(prefix[0]) >= b)
+                    or (k == 0 and c - len(prefix[0]) < a)]
+            placed, end = [], 0
+            for c, n in here:
+                col = max(len(prefix[0]) + max(c - a, 0), end)
+                placed.append((col, n))
+                end = col + len(n) + 1
+            if placed:
+                rows.append(("chords", placed))
         for r, (_, body) in enumerate(tab):
             part = body[a:b]
             row = prefix[r] + (part if part.endswith("|") else part + "|")
             if mark and r == 0 and k == len(cuts) - 1:
                 row += " " + mark
-            rows.append(row)
+            rows.append(("text", row))
     return rows
+
+
+def wrap_tab(tab, width, mark=""):
+    """The tab's rows as plain text (see wrap_tab_rows)."""
+    return [text for _, text in wrap_tab_rows(tab, width, mark)]
 
 
 # ---------- the whole song ----------

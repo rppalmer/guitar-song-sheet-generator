@@ -8,7 +8,7 @@ The renderer turns them into the plain-text note and the bold two-column PDF.
 import re
 from dataclasses import dataclass, field
 
-from songsheet.tab import wrap_tab
+from songsheet.tab import wrap_tab_rows
 
 CONTINUATION_INDENT = 2
 
@@ -19,6 +19,7 @@ class Block:
     rows: list = field(default_factory=list)
     reference: bool = False  # true when this is just "[Chorus]" pointing back to the full copy
     merged_repeats: bool = False  # true when back-to-back repeated lines were printed once with (xN)
+    wide: bool = False  # true for tab at the start of the song: printed across the whole page
 
 
 # ---------- placing chords over words ----------
@@ -208,8 +209,25 @@ def _label_text(section):
     return f"[{section.label}{extra}]"
 
 
-def layout(song, width, merge_long_repeats=False):
+def _leading_tab_sections(pairs):
+    """The sections at the start of the song that hold tab, before any words are sung.
+    These print across the whole page, so the tab runs in long unbroken staves (user's rule,
+    2026-12-12). Tab later in the song stays in its column, to keep the reading order."""
+    wide = set()
+    for n, (section, is_reference) in enumerate(pairs):
+        if is_reference or any(l.kind in ("pair", "lyric") for l in section.lines):
+            break
+        if not any(l.kind == "tab" for l in section.lines):
+            break
+        wide.add(n)
+    return wide
+
+
+def layout(song, width, merge_long_repeats=False, wide_width=None):
     """Rows for the whole song at this line width.
+
+    Tab sections at the start of the song are laid out at wide_width (the whole page) and
+    marked wide. A chord line written right above a tab keeps each name over its bar.
 
     A repeated lyric line that is too long to fit on one row with its count is "long".
     A count after a wrapped line could be read as repeating only its last part, so by default
@@ -217,23 +235,42 @@ def layout(song, width, merge_long_repeats=False):
     its count on a row of its own that says how many rows it covers: "(both lines x3)".
     """
     blocks = []
-    for section, is_reference in collapse_repeats(song.sections):
-        block = Block(section.label, reference=is_reference)
+    pairs = collapse_repeats(song.sections)
+    wide = _leading_tab_sections(pairs) if wide_width else set()
+    for n, (section, is_reference) in enumerate(pairs):
+        block = Block(section.label, reference=is_reference, wide=n in wide)
+        w = wide_width if block.wide else width
         if section.label is not None:
             block.rows.append(("label", _label_text(section)))
         if not is_reference:
             prev_kind = None
-            for lines, count in consolidate_lines(section.lines):
-                rows = _line_rows(lines, count, width)
+            groups = consolidate_lines(section.lines)
+            k = 0
+            while k < len(groups):
+                lines, count = groups[k]
+                nxt = groups[k + 1] if k + 1 < len(groups) else None
+                if (lines[0].kind == "chords" and len(lines) == 1 and count == 1 and not lines[0].repeat_mark
+                        and nxt and nxt[0][0].kind == "tab" and nxt[1] == 1):
+                    # the chord names over a tab: each goes over its own bar, staff by staff
+                    tab_line = nxt[0][0]
+                    rows = _tab_rows(tab_line, 1, w, lines[0].chords)
+                    if prev_kind == "tab":
+                        rows = [("text", "")] + rows
+                    prev_kind = "tab"
+                    block.rows += rows
+                    k += 2
+                    continue
+                k += 1
+                rows = _line_rows(lines, count, w)
                 if lines[0].kind == "tab" and prev_kind == "tab":
                     rows = [("text", "")] + rows  # a gap between staves, so each reads on its own
                 prev_kind = lines[0].kind
                 if count > 1 and lines[0].kind in ("pair", "lyric") and _text_rows(rows) > 1:
-                    rows = _line_rows(lines, 1, width)
+                    rows = _line_rows(lines, 1, w)
                     if merge_long_repeats:
-                        n = _text_rows(rows)
-                        # n is 1 when only the count made the line wrap: the line fits on its own.
-                        covers = "" if n == 1 else "both lines " if n == 2 else f"all {n} lines "
+                        n_rows = _text_rows(rows)
+                        # n_rows is 1 when only the count made the line wrap: the line fits on its own.
+                        covers = "" if n_rows == 1 else "both lines " if n_rows == 2 else f"all {n_rows} lines "
                         rows.append(("text", " " * CONTINUATION_INDENT + f"({covers}x{count})"))
                     else:
                         rows *= count
@@ -258,7 +295,7 @@ class Fit:
     merged_long_repeats: bool
 
 
-def fit(song, font_sizes, width_for, pages_for, max_pages=1):
+def fit(song, font_sizes, width_for, pages_for, max_pages=1, wide_width_for=None):
     """Pick the layout for the PDF: the largest font size that fits on max_pages pages
     (one page, unless the song is too long for one even at the smallest size).
 
@@ -272,7 +309,8 @@ def fit(song, font_sizes, width_for, pages_for, max_pages=1):
     for merge in (False, True):
         for font_pt in font_sizes:
             width = width_for(font_pt)
-            blocks = layout(song, width, merge_long_repeats=merge)
+            wide_width = wide_width_for(font_pt) if wide_width_for else None
+            blocks = layout(song, width, merge_long_repeats=merge, wide_width=wide_width)
             key = (font_pt, repr([b.rows for b in blocks]))
             if key in tried:
                 continue  # nothing long to merge at this size: same layout, already didn't fit
@@ -283,14 +321,18 @@ def fit(song, font_sizes, width_for, pages_for, max_pages=1):
     return result
 
 
+def _tab_rows(line, count, width, chords=None):
+    inner = int(line.repeat_mark[2:-1]) if line.repeat_mark else 1
+    total = inner * count
+    return wrap_tab_rows(line.tab, width, f"(x{total})" if total > 1 else "", chords)
+
+
 def _line_rows(lines, count, width):
     """Rows for one line, or for a repeated group printed once with "(xN)"."""
     mark = f"(x{count})" if count > 1 else ""
     first = lines[0]
     if first.kind == "tab":
-        inner = int(first.repeat_mark[2:-1]) if first.repeat_mark else 1
-        total = inner * count
-        return [("text", row) for row in wrap_tab(first.tab, width, f"(x{total})" if total > 1 else "")]
+        return _tab_rows(first, count, width)
     if first.kind == "chords":
         # One or more chord-only lines. A group goes on one line with bars between: E D A | E (x2)
         names = []

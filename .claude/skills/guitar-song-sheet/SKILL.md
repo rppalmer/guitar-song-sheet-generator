@@ -1,6 +1,6 @@
 ---
 name: guitar-song-sheet
-description: Turn a pasted guitar song (chords written above lyrics, from OneNote, a website, or typed) into a one-page printable song sheet with a chord chart, saved in the user's Obsidian vault as a note and a PDF. Use when the user pastes a song with chords, asks for a song sheet, or asks to add a song to their binder or Music2 folder.
+description: Turn a pasted guitar song (chords written above lyrics, from OneNote, a website, or typed) into a one-page printable song sheet with a chord chart, saved in the user's Obsidian vault as a note and a PDF. Use when the user pastes a song with chords, asks for a song sheet, or asks to add a song to their binder or Music folder.
 ---
 
 # Guitar song sheet
@@ -134,6 +134,8 @@ The tool does this too. Tab means rows like `e|---0---3---|`, one per string.
 - If any string is picked on its own, the tab is kept. This includes a bass note followed by a chord.
 - If a kept tab plays the same pattern two or more times, it prints once with a count, like "(x2)". Only the order of the notes counts, not the dashes between them.
 - Long tab is broken into shorter staves that fit the column, at bar lines where possible.
+- Tab at the start of the song, before any words are sung, prints across the whole page. It goes under the chord chart and above the two columns, so the tab runs in long unbroken staves. This is the user's rule (2026-12-12). Tab later in the song stays in its column, so the song still reads in order.
+- Chord names written right above a tab stay over the bars they were written over. When the tab is cut into staves, each staff gets its own names.
 
 ## The chord book
 

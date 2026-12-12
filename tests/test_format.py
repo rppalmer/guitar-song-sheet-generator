@@ -262,5 +262,43 @@ class Layout(unittest.TestCase):
                 self.assertLessEqual(width, 30)
 
 
+class WideTabTest(unittest.TestCase):
+    """Tab at the start of the song prints across the whole page (user's rule, 2026-12-12)."""
+
+    BAR = "--0-----2-----3-----|"
+    SONG = ("[Intro]\n"
+            "  A                    D\n"
+            "e|" + BAR * 2 + "\n" + "B|" + BAR * 2 + "\n" + "G|" + BAR * 2 + "\n"
+            "D|" + BAR * 2 + "\n" + "A|" + BAR * 2 + "\n" + "E|" + BAR * 2 + "\n"
+            "\n[Verse]\nA\nla la\n"
+            "\n[Solo]\n"
+            "e|" + BAR * 2 + "\n" + "B|" + BAR * 2 + "\n" + "G|" + BAR * 2 + "\n"
+            "D|" + BAR * 2 + "\n" + "A|" + BAR * 2 + "\n" + "E|" + BAR * 2 + "\n")
+
+    def test_tab_before_the_words_is_wide_and_uses_the_whole_page(self):
+        blocks = layout(parse_song(self.SONG), 30, wide_width=80)
+        intro = blocks[0]
+        self.assertTrue(intro.wide)
+        tab_rows = [v for k, v in intro.rows if k == "text" and v.startswith("e|")]
+        self.assertEqual(len(tab_rows), 1)  # one unbroken staff, not cut to fit a column
+        self.assertEqual(tab_rows[0], "e|" + self.BAR * 2)
+
+    def test_tab_later_in_the_song_stays_in_its_column(self):
+        blocks = layout(parse_song(self.SONG), 30, wide_width=80)
+        solo = blocks[-1]
+        self.assertFalse(solo.wide)
+        self.assertTrue(all(len(v) <= 30 for k, v in solo.rows if k == "text"))
+
+    def test_without_a_wide_width_nothing_is_wide(self):
+        self.assertFalse(any(b.wide for b in layout(parse_song(self.SONG), 30)))
+
+    def test_chord_names_above_tab_stay_over_their_bars_on_each_staff(self):
+        intro = layout(parse_song(self.SONG), 30)[0]
+        chord_rows = [v for k, v in intro.rows if k == "chords"]
+        self.assertEqual([[n for _, n in r] for r in chord_rows], [["A"], ["D"]])
+        self.assertEqual(chord_rows[0][0][0], 2)  # over the first bar, where it was written
+        self.assertEqual(chord_rows[1][0][0], 2)  # at the start of the second staff, as written
+
+
 if __name__ == "__main__":
     unittest.main()

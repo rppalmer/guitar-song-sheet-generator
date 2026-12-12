@@ -48,7 +48,7 @@ QUALITIES = {
 # Other ways people write the same chord types.
 ALIASES = {
     "maj": "", "M": "", "min": "m", "-": "m",
-    "M7": "maj7", "Maj7": "maj7", "min7": "m7", "-7": "m7",
+    "M7": "maj7", "Maj7": "maj7", "7M": "maj7", "min7": "m7", "-7": "m7",
     "sus": "sus4", "add2": "add9", "add4": "add11",
     "+": "aug", "°": "dim", "o7": "dim7", "ø": "m7b5",
 }
