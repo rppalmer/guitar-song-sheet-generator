@@ -5,7 +5,7 @@
 
   python3 -m songsheet make SONG.txt --artist "Test Band" --title "Paper Lantern"
       Writes "<Artist> - <Title>/<Artist> - <Title>.md" and ".pdf" into the output folder
-      (data/config.json, or --out). Refuses to replace an existing song without --force.
+      (SONGSHEET_OUTPUT_FOLDER in .env, or --out). Refuses to replace an existing song without --force.
 
 Options for both:
   --capo N                  capo fret, if the song text doesn't say
@@ -14,8 +14,8 @@ Options for both:
   --fingering G=320003      use this fingering (repeatable); overrides the song's chart
   --alt Amadd9=x02410       also show this shape in the chord chart, next to the main one
                             (repeatable). The song still just says "Amadd9"; the player picks.
-  --smallest 7.5            how small the text may get to fit one page. Default 8: the user
-                            prefers 8pt on one page to a second page.
+  --smallest 7.5            how small the text may get to fit one page. Default: SONGSHEET_SMALLEST_FONT
+                            in .env, or 8. The user prefers 8pt on one page to a second page.
   --no-alt G                when the song's own shape is a close variant (G5 for G), the tool
                             keeps it and adds the usual shape beside it. A full barre chord from
                             the dictionary gets its easier version beside it. This leaves those out.
@@ -33,18 +33,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-from songsheet import chordbook
+from songsheet import chordbook, settings
 from songsheet.chords import STANDARD_TUNING, _parse_tuning, check, describe_tuning, parse_chord, steps_down
 from songsheet.format import chord_order, collapse_repeats, fit, layout
 from songsheet.parse import parse_song, read_tuning
 from songsheet.tab import resolve_tabs
 from songsheet.render import (
-    FONT_SIZES, build_html, build_note, chart_rows, full_width_for, html_to_pdf, width_for,
+    build_html, build_note, chart_rows, full_width_for, html_to_pdf, width_for,
 )
 from songsheet.voicings import choose_fingering, dictionary_alts, load_dictionary
-
-CONFIG = Path(__file__).resolve().parent.parent / "data" / "config.json"
-
 
 def _safe_filename(text):
     return re.sub(r'[\\/:*?"<>|]', "", text).strip()
@@ -142,7 +139,8 @@ def _prepare(args):
     if song.tuning:
         details.append(f"Tuning: {describe_tuning(song.tuning)}")
 
-    merged = [b.label or "(no label)" for b in layout(song, width_for(FONT_SIZES[0]), wide_width=full_width_for(FONT_SIZES[0])) if b.merged_repeats]
+    largest = settings.font_sizes(args.smallest)[0]
+    merged = [b.label or "(no label)" for b in layout(song, width_for(largest), wide_width=full_width_for(largest)) if b.merged_repeats]
     report = {
         "song": f"{args.artist} – {args.title}",
         "capo": song.capo,
@@ -159,7 +157,7 @@ def _prepare(args):
 
 def cmd_make(args):
     song, order, fingerings, alternatives, details, tuning, report = _prepare(args)
-    out_root = Path(args.out or json.loads(CONFIG.read_text())["output_folder"]).expanduser()
+    out_root = Path(args.out).expanduser() if args.out else settings.output_folder()
     name = _safe_filename(f"{args.artist} - {args.title}")
     folder = out_root / name
     note_path, pdf_path = folder / f"{name}.md", folder / f"{name}.pdf"
@@ -175,7 +173,7 @@ def cmd_make(args):
             chart = chart_rows(order, fingerings, full_width_for(font_pt), tuning, alternatives)
             return html_to_pdf(build_html(heading, details, chart, blocks, font_pt, split_all), tmp_pdf)
 
-        sizes = FONT_SIZES + [f for f in (8.5, 8, 7.5, 7) if args.smallest and f >= args.smallest]
+        sizes = settings.font_sizes(args.smallest)
         result = fit(song, sizes, width_for, pages_for, wide_width_for=full_width_for)
         if result.pages > 1:
             # Last resort: let sections break across columns, which fills the gaps
@@ -226,7 +224,7 @@ def cmd_check(args):
 
 
 def cmd_chords(args):
-    out_root = Path(args.out or json.loads(CONFIG.read_text())["output_folder"]).expanduser()
+    out_root = Path(args.out).expanduser() if args.out else settings.output_folder()
     book, added = chordbook.update(out_root)
     print(json.dumps({"chord_book": {"file": str(book), "new_shapes": [f"{n} {f}" for n, f in added]}},
                      indent=2, ensure_ascii=False))
@@ -237,14 +235,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="songsheet", description="Make one-page guitar song sheets.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("chords", help="rebuild the chord book in the output folder")
-    p.add_argument("--out", help="folder to read and write (default: the vault folder in data/config.json)")
+    p.add_argument("--out", help="folder to read and write (default: SONGSHEET_OUTPUT_FOLDER in .env)")
     p.set_defaults(func=cmd_chords)
     for name, func in (("check", cmd_check), ("make", cmd_make)):
         p = sub.add_parser(name)
         p.add_argument("song", help="song text file, or - to read from stdin")
         p.add_argument("--artist", required=True)
         p.add_argument("--title", required=True)
-        p.add_argument("--out", help="folder to write into (default: the vault folder in data/config.json)")
+        p.add_argument("--out", help="folder to write into (default: SONGSHEET_OUTPUT_FOLDER in .env)")
         p.add_argument("--capo", type=int)
         p.add_argument("--tuning")
         p.add_argument("--fingering", action="append", help="NAME=FRETS, e.g. G=320003")
@@ -253,8 +251,9 @@ def main(argv=None):
         p.add_argument("--no-alt", action="append",
                        help="NAME: don't add the usual shape next to a kept variant, e.g. G")
         p.add_argument("--force", action="store_true", help="replace an existing song")
-        p.add_argument("--smallest", type=float, default=8,
-                       help="smallest text size allowed to fit one page (default 8; 7 at the least)")
+        p.add_argument("--smallest", type=float,
+                       help="smallest text size allowed to fit one page "
+                            "(default: SONGSHEET_SMALLEST_FONT in .env, or 8; 7 at the least)")
         p.set_defaults(func=func)
     args = parser.parse_args(argv)
     return args.func(args)

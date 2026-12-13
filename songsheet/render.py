@@ -17,7 +17,7 @@ CSS = Path(__file__).resolve().parent / "print.css"
 # US Letter with half-inch margins leaves 7.5 inches (540 points) across.
 PAGE_WIDTH_PT = 540
 CHAR_WIDTH_EM = 0.6021  # Menlo's character width as a share of the font size
-FONT_SIZES = [12, 11.5, 11, 10.5, 10, 9.5, 9]  # tried largest first
+# The text sizes to try come from settings.font_sizes (.env).
 
 BROWSERS = [
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",

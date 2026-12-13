@@ -1,7 +1,22 @@
 # Generated song sheets (the real copies live in the Obsidian vault)
 output/
 
+# Scratch work
+temp/
+
 # macOS and Python clutter
 .DS_Store
 __pycache__/
 *.pyc
+.venv/
+
+# Editor settings
+.vscode/
+
+# Your own settings (see .env.example)
+.env
+.env.*
+!.env.example
+
+# Claude Code's personal settings for this project
+.claude/settings.local.json
