@@ -6,9 +6,9 @@ Run with: python3 -m unittest
 import unittest
 from pathlib import Path
 
-from songsheet.parse import chords_on_line, repeat_mark_on_line, parse_song, split_onenote_columns, looks_like_onenote_columns
+from songsheet.parse import chords_on_line, repeat_mark_on_line, parse_song
 
-EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+EXAMPLES = Path(__file__).resolve().parent / "fixtures"
 
 
 def labels(song):
@@ -160,28 +160,24 @@ class SongDetails(unittest.TestCase):
         self.assertEqual(song.fingerings, {"G": "320003", "Cadd9": "x32030"})
         self.assertEqual(labels(song), ["Verse 1"])
 
-
-class OneNoteColumns(unittest.TestCase):
-    def test_split_puts_the_left_column_before_the_right(self):
-        text = "[Verse 1]\t[Chorus]\nhello\tla la\n"
-        self.assertEqual(split_onenote_columns(text).split(), ["[Verse", "1]", "hello", "[Chorus]", "la", "la"])
-
-    def test_detects_onenote_columns_but_not_plain_text(self):
-        self.assertTrue(looks_like_onenote_columns((EXAMPLES / "sample-song" / "onenote-paste.txt").read_text()))
-        self.assertFalse(looks_like_onenote_columns((EXAMPLES / "sample-song" / "source.txt").read_text()))
+    def test_several_chord_definitions_on_one_line(self):
+        text = "E5    022xxx      B5   x244xx     A/E     042xxx\nA5    x022xx\n\n[Intro]\nE5 D5\n"
+        song = parse_song(text)
+        self.assertEqual(song.fingerings, {"E5": "022xxx", "B5": "x244xx", "A/E": "042xxx", "A5": "x022xx"})
+        self.assertEqual(labels(song), ["Intro"])
 
 
 class WholeSong(unittest.TestCase):
-    def test_sample_song_from_the_onenote_paste(self):
-        song = parse_song((EXAMPLES / "sample-song" / "onenote-paste.txt").read_text())
+    def test_sample_song(self):
+        song = parse_song((EXAMPLES / "sample-song.txt").read_text())
         self.assertEqual(labels(song), [
             "Intro", "Verse 1", "Pre-Chorus", "Chorus", "Pre-Chorus", "Chorus",
             "Bridge", "Verse 2", "Chorus", "Outro",
         ])
-        self.assertEqual(song.fingerings["G"], "020030")
+        self.assertEqual(song.fingerings["C"], "032030")
         self.assertEqual(len(song.fingerings), 6)
         first_chorus = song.sections[3].lines[0]
-        self.assertEqual([c for _, c in first_chorus.chords], ["C", "D", "Em", "Em7"])
+        self.assertEqual([c for _, c in first_chorus.chords], ["F", "G", "Am", "Am7"])
         self.assertEqual(first_chorus.lyric.strip(), "You lit the lamp, a glow I never knew I had.")
 
 

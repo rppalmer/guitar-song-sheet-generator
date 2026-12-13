@@ -133,7 +133,7 @@ class WholeSong(unittest.TestCase):
 
     def test_sample_song_makes_a_one_page_pdf_and_a_note(self):
         with tempfile.TemporaryDirectory() as tmp:
-            report = self.run_cli("make", "examples/sample-song/onenote-paste.txt",
+            report = self.run_cli("make", "tests/fixtures/sample-song.txt",
                                   "--artist", "Test Band", "--title", "Paper Lantern", "--out", tmp)
             self.assertEqual(report["pages"], 1)
             folder = Path(tmp) / "Test Band - Paper Lantern"
@@ -141,7 +141,7 @@ class WholeSong(unittest.TestCase):
             self.assertTrue((folder / "Test Band - Paper Lantern.pdf").exists())
             self.assertIn("# Test Band – Paper Lantern", note)
             self.assertIn("[[Test Band - Paper Lantern.pdf]]", note)
-            self.assertEqual(note.count("You warmed my hands"), 1)  # repeated chorus collapsed
+            self.assertEqual(note.count("You lit the lamp"), 1)  # repeated chorus collapsed
 
     def test_a_section_taller_than_a_column_does_not_leave_page_one_empty(self):
         # One unlabeled section of 45 chord-and-lyric pairs: 90 rows, more than one column holds.
@@ -153,17 +153,17 @@ class WholeSong(unittest.TestCase):
             report = self.run_cli("make", str(path), "--artist", "A", "--title", "B", "--out", tmp)
             self.assertEqual(report["pages"], 1)
 
-    def test_check_reports_the_wrong_g_without_writing_files(self):
+    def test_check_reports_the_wrong_c_without_writing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
-            report = self.run_cli("check", "examples/sample-song/onenote-paste.txt",
+            report = self.run_cli("check", "tests/fixtures/sample-song.txt",
                                   "--artist", "Test Band", "--title", "Paper Lantern", "--out", tmp)
             problems = [c["chord"] for c in report["chords"] if c["problem"]]
-            self.assertEqual(problems, ["G"])
+            self.assertEqual(problems, ["C"])
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_existing_song_is_not_overwritten_without_force(self):
         with tempfile.TemporaryDirectory() as tmp:
-            args = ["make", "examples/sample-song/source.txt", "--artist", "A", "--title", "B", "--out", tmp]
+            args = ["make", "tests/fixtures/sample-song.txt", "--artist", "A", "--title", "B", "--out", tmp]
             self.run_cli(*args)
             again = subprocess.run([sys.executable, "-m", "songsheet", *args], cwd=ROOT,
                                    capture_output=True, text=True)

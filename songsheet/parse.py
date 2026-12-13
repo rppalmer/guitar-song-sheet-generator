@@ -1,4 +1,4 @@
-"""Read a song pasted as chords-over-lyrics text, from OneNote, a website, or typed by hand.
+"""Read a song pasted as chords-over-lyrics text, from a website or typed by hand.
 
 What it understands:
 - Section labels: "[Verse 1]", "Verse 1:", "CHORUS", "[Chorus x2]". Names are standardized.
@@ -6,7 +6,6 @@ What it understands:
 - Chord-only lines (like an intro) and lyric-only lines.
 - Capo and tuning lines.
 - Chord charts at the top, in the vertical "e: 0 2 0" or "e|--0--" style, or one per line ("G: 320003").
-- OneNote's two-column paste, where each line is "left column<TAB>right column".
 - Guitar tab ("e|---0---|"), kept as one tab line. songsheet.tab decides what to do with it.
 
 It records what was written. It does not judge timing or fix chords; later steps do that.
@@ -41,24 +40,6 @@ class Song:
     fingerings: dict = field(default_factory=dict)  # chord name -> fingering, low E first
     capo: int | None = None
     tuning: str | None = None                       # None means standard tuning
-
-
-# ---------- OneNote two-column paste ----------
-
-def looks_like_onenote_columns(text):
-    lines = [l for l in text.splitlines() if l.strip()]
-    with_tabs = [l for l in lines if "\t" in l]
-    return len(with_tabs) >= 3 and len(with_tabs) >= 0.3 * len(lines)
-
-
-def split_onenote_columns(text):
-    """Each line is 'left<TAB>right'. Return the left column, then the right column."""
-    left, right = [], []
-    for line in text.splitlines():
-        a, _, b = line.partition("\t")
-        left.append(a.rstrip())
-        right.append(b.rstrip())
-    return "\n".join(left).strip("\n") + "\n\n" + "\n".join(right).strip("\n") + "\n"
 
 
 # ---------- chord lines ----------
@@ -162,6 +143,8 @@ _TUNING = re.compile(r"^\s*tuning\s*[:\-]?\s*(.+?)\s*$", re.I)
 _NAMED_TUNINGS = {"drop d": "DADGBE", "dadgad": "DADGAD"}
 
 _STRING_ROW = re.compile(r"^\s*([eEbBgGdDaA])\s*[:|]\s*(.*)$")
+_SHAPE_PAIR = re.compile(r"(\S+?)\s*[:=]?\s+([xX\d]{6})(?=\s|$)")
+_SHAPE_ROW = re.compile(r"^\s*(?:\S+?\s*[:=]?\s+[xX\d]{6}\s+){1,}\S+?\s*[:=]?\s+[xX\d]{6}\s*$")
 _CHART_HEADER = re.compile(r"^\s*chords?\s*:?\s*$", re.I)
 _ONE_LINE_DEF = re.compile(r"^\s*(\S+?)\s*(?::|=|\s)\s*([xX\d]{6}|[xX\d]{1,2}(?:[-\s][xX\d]{1,2}){5})\s*$")
 
@@ -248,14 +231,19 @@ def _take_song_details(lines, song):
             frets = re.findall(r"\d+|[xX]", m.group(2)) if re.search(r"[-\s]", m.group(2)) else list(m.group(2))
             song.fingerings[_chord_name(m.group(1))] = _fingering([f.lower() for f in frets])
             keep[i] = False
+        elif _SHAPE_ROW.match(line):
+            # Several shapes side by side: "E5  022xxx   B5  x244xx   A/E  042xxx"
+            pairs = _SHAPE_PAIR.findall(line)
+            if all(_chord_name(name) for name, _ in pairs):
+                for name, frets in pairs:
+                    song.fingerings[_chord_name(name)] = frets.lower()
+                keep[i] = False
     return [l for l, k in zip(lines, keep) if k]
 
 
 # ---------- the whole song ----------
 
 def parse_song(text):
-    if looks_like_onenote_columns(text):
-        text = split_onenote_columns(text)
     song = Song()
     lines = [l.rstrip() for l in text.expandtabs(8).splitlines()]
     lines = _take_song_details(lines, song)

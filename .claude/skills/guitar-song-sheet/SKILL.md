@@ -1,6 +1,6 @@
 ---
 name: guitar-song-sheet
-description: Turn a pasted guitar song (chords written above lyrics, from OneNote, a website, or typed) into a one-page printable song sheet with a chord chart, saved in the user's Obsidian vault as a note and a PDF. Use when the user pastes a song with chords, asks for a song sheet, or asks to add a song to their binder or Music folder.
+description: Turn a pasted guitar song (chords written above lyrics, from a website or typed) into a one-page printable song sheet with a chord chart, saved in the user's Obsidian vault as a note and a PDF. Use when the user pastes a song with chords, asks for a song sheet, or asks to add a song to their binder or Music folder.
 ---
 
 # Guitar song sheet
@@ -100,6 +100,8 @@ The tool lives in this project's folder, the one that holds `songsheet/`. Run ev
 - **Never change lyrics or chords on the sheet without saying so.** Suggestions go in your message, not on the sheet.
 - **Don't invent a capo or a tuning.** Standard tuning is assumed unless the song or the user says otherwise.
 - **Tuned-down songs keep their chord names.** In a song played half a step or a whole step down, write the chords as the shapes you finger, as if in standard tuning. This is how songs are usually written. Don't change the chord names to match the lower pitch. The tool does this on its own when every string is tuned down the same amount. It checks the shapes as standard chords and prints the tuning on the sheet, like "Tuning: half step down (Eb Ab Db Gb Bb Eb)". Drop D and DADGAD change the shapes, so for those the tool checks chords against the real tuning.
+- **Drop "N.C." markers.** "N.C." means no chord: stop strumming there. The user doesn't want it on the sheet. Delete it from the song text, and delete a line that holds nothing else. (Decided 2026-12-12.)
+- **Show a repeated chord once.** When a chord row over lyrics plays the same chord several times in a row, like "A A A D/F# D/F# G", write each one once: "A D/F# G". The user gets the timing and the number of strums from the song. Do this in the saved song text without asking, and mention it in one line. Leave chord-only lines alone, like an intro riff or a solo, where a repeat can mean another bar. (Decided 2026-12-12.)
 - **Rename sounding-pitch chords to standard shapes, without asking.** Some pastes name the chords at the pitch you hear, not the shape you finger. This happens with chord-detection sites, and for bands that tune down, like Days of the New. The giveaway is lots of flat names, like Dbm, Gb, Db and Ab, with no tuning line. When you see this, move every chord up a half step to its standard-tuning shape: Dbm becomes Dm, Gb becomes G, Db becomes D, Ab becomes A. Keep each chord in the same column. Then add the line "Tuning: Eb Ab Db Gb Bb Eb" at the top, so the sheet says half step down. Tell the user in one line. The user decided this (2026-12-12); don't ask again.
 - **Don't look the song up online** unless the user asks.
 - **Don't do chord math from memory.** Use the checker:
@@ -122,7 +124,7 @@ The tool does this; you don't need to.
 - A repeated section with the same words and chords prints as just its label, like **[Chorus]**. Spacing and punctuation differences don't count, like an extra comma in one copy. If copies disagree, the first copy wins.
 - Lines repeated back to back print once with a count. A chord-only line or a group of up to four chord-only lines goes on one line with bars between: `E D A C E | E (x2)`. A lyric line repeated on its own gets `(x3)` at the end. Groups of lyric lines are left as written, because a count after them is unclear.
 - A repeated lyric line too long to fit on one row with its count prints in full each time, because a count after a wrapped line could be read as covering only its last part. If that keeps the song from fitting on one page at any size, the tool tries again with those lines printed once and the count on a row of its own, like `(both lines x3)`. It says so in `warnings`; pass it on. The report lists where this happened under `repeated_lines_merged_in`.
-- The text size is the largest that fits on one page, from 12pt down to 8pt. The user prefers 8pt on one page to a second page (decided 2026-12-06), so this needs no asking. Going below 8pt (`--smallest 7.5`) still needs their OK. If even 8pt doesn't fit, print a verse's chord pattern once at its top when every line uses the same chords, then the lyrics below.
+- The text size is the largest that fits on one page. The tool tries sizes in half-point steps, within the range set in `.env` (`SONGSHEET_LARGEST_FONT` and `SONGSHEET_SMALLEST_FONT`; 12pt down to 8pt if unset). The user prefers 8pt on one page to a second page (decided 2026-12-06), so this needs no asking. Going below the smallest setting (`--smallest 7.5`) still needs their OK. If even 8pt doesn't fit, print a verse's chord pattern once at its top when every line uses the same chords, then the lyrics below.
 - In the PDF, a section stays in one column. Only a section taller than a whole column is split, between lines, so it doesn't push everything onto page 2.
 - If a song still doesn't fit on one page at 8pt, the tool lets sections continue in the next column and shrinks the gaps between them. It never splits a chord row from its words, or a label from its first line. It says so in `warnings`; pass it on in one line. Only if that fails too is the song over a page. Then it uses the largest size that fits two pages. The user prints double-sided and flips the page, so the song reads page 1 left, page 1 right, then page 2. Two pages is fine once in a while for long or tab-heavy songs (the user's word, 2026-12-06); still try the condensing in step 8 first.
 
@@ -147,5 +149,5 @@ It also writes `Chords.pdf` beside it, for printing. Each chart is kept whole: a
 ## Maintenance
 
 - **Preferred shapes:** `data/chord-dictionary.json`. Run the tests after editing it; they check every entry.
-- **Vault folder:** `data/config.json`.
+- **Vault folder and text sizes:** `.env` in the project folder. `.env.example` lists the settings.
 - **Tests:** `python3 -m unittest`. The PDF tests need Microsoft Edge or Google Chrome.
